@@ -2,6 +2,7 @@ package zhb.company.smart_home.ui.wall
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.VolumeDown
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -50,6 +55,9 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
+import zhb.company.smart_home.data.wall.RadioPlayer
+import zhb.company.smart_home.data.wall.RadioStations
 import zhb.company.smart_home.R
 import zhb.company.smart_home.data.wall.DoorLogEntry
 import zhb.company.smart_home.data.wall.WallProblem
@@ -76,6 +84,7 @@ fun WallScreen(darkTheme: Boolean, night: Boolean, onOpenApp: () -> Unit, viewMo
                 Column(Modifier.weight(5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ClockPanel()
                     WeatherPanel(state, Modifier.weight(1f))
+                    RadioPanel()
                 }
                 Column(Modifier.weight(6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RoomsPanel(state.rooms)
@@ -467,6 +476,70 @@ private fun YardPanel(yard: WallYard?, modifier: Modifier) {
             first = false,
             valueColor = if (yard.poolStaleSinceMs != null) c.muted else c.fg,
         )
+    }
+}
+
+// ---------------------------------------------------------------- left: radio
+
+/** Internet radio: a station button per station, play/pause, media volume down/up. */
+@Composable
+private fun RadioPanel(radio: RadioPlayer = koinInject()) {
+    val c = LocalWallColors.current
+    val r by radio.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { radio.refreshVolume() }
+    Panel(Modifier.fillMaxWidth(), padding = 6) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (r.playing) radio.pause() else radio.resume() }, modifier = Modifier.size(44.dp)) {
+                Icon(
+                    if (r.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = stringResource(if (r.playing) R.string.wall_radio_pause else R.string.wall_radio_play),
+                    tint = if (r.playing) c.accent else c.fg,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                RadioStations.ALL.forEach { st ->
+                    val selected = r.station?.id == st.id && r.playing
+                    Text(
+                        st.name,
+                        color = if (selected) c.bg else c.fg,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) c.accent else Color.Transparent)
+                            .border(1.dp, if (selected) c.accent else c.line, RoundedCornerShape(50))
+                            .clickable { if (selected) radio.pause() else radio.play(st) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    )
+                }
+            }
+            IconButton(onClick = radio::volumeDown, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Outlined.VolumeDown, contentDescription = stringResource(R.string.wall_radio_volume_down), tint = c.muted)
+            }
+            Text("${r.volume}", color = c.muted, fontSize = 13.sp, modifier = Modifier.width(20.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            IconButton(onClick = radio::volumeUp, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Outlined.VolumeUp, contentDescription = stringResource(R.string.wall_radio_volume_up), tint = c.muted)
+            }
+        }
+        // What is playing, or why not, under the buttons (only while a station is on).
+        val line = when {
+            !r.playing -> null
+            r.failed -> stringResource(R.string.wall_radio_failed)
+            r.buffering -> stringResource(R.string.wall_radio_connecting)
+            else -> r.title
+        }
+        if (line != null) {
+            Text(
+                line,
+                color = if (r.failed) c.accent else c.muted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
+            )
+        }
     }
 }
 

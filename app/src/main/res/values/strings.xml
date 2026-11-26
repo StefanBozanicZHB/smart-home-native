@@ -709,6 +709,12 @@
     <string name="wall_battery">tablet %1$d %% · na bateriji</string>
     <string name="wall_battery_charging">tablet %1$d %% · puni se</string>
     <string name="wall_open_app">Otvori aplikaciju</string>
+    <string name="wall_radio_play">Pusti radio</string>
+    <string name="wall_radio_pause">Pauziraj radio</string>
+    <string name="wall_radio_volume_down">Tiše</string>
+    <string name="wall_radio_volume_up">Glasnije</string>
+    <string name="wall_radio_connecting">Povezivanje…</string>
+    <string name="wall_radio_failed">Stanica se ne javlja, pokušavam ponovo…</string>
     <string name="wall_problem_signed_out">Niste prijavljeni: otvorite aplikaciju (zupčanik) i prijavite se jednom.</string>
     <string name="wall_problem_network">Nema interneta: prijava ili konfiguracija nisu dostupni, pokušavam ponovo.</string>
     <string name="wall_problem_broker">Nijedan broker se ne javlja, pokušavam ponovo.</string>
