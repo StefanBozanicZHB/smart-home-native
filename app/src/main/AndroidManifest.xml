@@ -18,6 +18,10 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- The phone's speech prompt (radio voice widget and tile). -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
     </queries>
 
     <application
@@ -98,6 +102,38 @@
         <receiver
             android:name=".widget.DoorWidgetClickReceiver"
             android:exported="false" />
+        <!-- Voice command for the wall tablet's radio: the speech prompt, then the command over MQTT.
+             Not exported; the widget and the tile below start it with their own intents. -->
+        <activity
+            android:name=".widget.RadioVoiceActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <receiver
+            android:name=".widget.RadioVoiceWidgetProvider"
+            android:exported="true"
+            android:label="@string/radio_voice_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/radio_voice_widget_info" />
+        </receiver>
+        <service
+            android:name=".widget.RadioVoiceTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_mic_widget"
+            android:label="@string/radio_voice_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+        </service>
         <!-- Front door tile in Quick Settings. ACTIVE_TILE: bound only for a tap, not every time the
              panel opens. -->
         <service

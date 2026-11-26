@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import zhb.company.smart_home.domain.wall.VoiceCommand
 
 /** One internet radio station: its stream (HTTPS, checked to play on Android 7). */
 data class RadioStation(val id: String, val name: String, val url: String)
@@ -87,6 +88,19 @@ class RadioPlayer(private val context: Context) {
         pause()
         player?.release()
         player = null
+    }
+
+    /** Runs a voice or remote command; false for a station that is not in the list. */
+    fun execute(command: VoiceCommand): Boolean {
+        when (command) {
+            is VoiceCommand.PlayStation -> play(RadioStations.byId(command.stationId) ?: return false)
+            VoiceCommand.Resume -> resume()
+            VoiceCommand.Pause -> pause()
+            VoiceCommand.NextStation -> next()
+            is VoiceCommand.ChangeVolume -> changeVolume(command.steps)
+            is VoiceCommand.SetVolume -> setVolume(command.level)
+        }
+        return true
     }
 
     /** The next station in the list (from the chosen one), playing. */

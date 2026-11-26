@@ -103,17 +103,6 @@ class VoiceControl(private val context: Context, private val radio: RadioPlayer)
         if (state != VoiceState.Idle) handler.postDelayed(toIdle, SHOW_RESULT_MS)
     }
 
-    private fun execute(command: VoiceCommand) {
-        when (command) {
-            is VoiceCommand.PlayStation -> RadioStations.byId(command.stationId)?.let(radio::play)
-            VoiceCommand.Resume -> radio.resume()
-            VoiceCommand.Pause -> radio.pause()
-            VoiceCommand.NextStation -> radio.next()
-            is VoiceCommand.ChangeVolume -> radio.changeVolume(command.steps)
-            is VoiceCommand.SetVolume -> radio.setVolume(command.level)
-        }
-    }
-
     private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) = Unit
         override fun onBeginningOfSpeech() {
@@ -135,7 +124,7 @@ class VoiceControl(private val context: Context, private val radio: RadioPlayer)
             runCatching { android.util.Log.i("VoiceControl", "heard=$all command=$command") }
             // Back to full volume first, so a volume command is not undone by the ducking.
             radio.duck(false)
-            command?.let(::execute)
+            command?.let(radio::execute)
             finish(VoiceState.Done(all.firstOrNull().orEmpty(), command))
         }
 

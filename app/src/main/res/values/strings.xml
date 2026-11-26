@@ -708,6 +708,13 @@
     <string name="wall_voice_network">Prepoznavanje govora traži internet.</string>
     <string name="wall_voice_no_permission">Mikrofon nije dozvoljen.</string>
     <string name="wall_voice_unavailable">Prepoznavanje govora nije dostupno.</string>
+    <string name="radio_voice_name">Radio glasom</string>
+    <string name="radio_voice_description">Glasovna komanda za radio na zidnom tabletu</string>
+    <string name="radio_voice_prompt">Radio na tabletu: npr. „pusti Naxi“, „tiše“, „pauza“</string>
+    <string name="radio_voice_not_understood">Nisam razumeo: „%1$s“</string>
+    <string name="radio_voice_done">Tablet: „%1$s“ ✓</string>
+    <string name="radio_voice_rejected">Tablet nije prihvatio komandu.</string>
+    <string name="radio_voice_no_answer">Tablet se ne javlja (da li je zidni mod uključen?).</string>
     <string name="wall_radio_connecting">Povezivanje…</string>
     <string name="wall_radio_failed">Stanica se ne javlja, pokušavam ponovo…</string>
     <string name="wall_problem_signed_out">Niste prijavljeni: otvorite aplikaciju (zupčanik) i prijavite se jednom.</string>

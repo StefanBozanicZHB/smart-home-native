@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Radio voice command button (widget/RadioVoice.kt): 1x1, never updated; a tap opens the speech prompt. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/radio_voice_description"
+    android:initialLayout="@layout/widget_radio_voice"
+    android:previewLayout="@layout/widget_radio_voice"
+    android:minWidth="40dp"
+    android:minHeight="40dp"
+    android:targetCellWidth="1"
+    android:targetCellHeight="1"
+    android:resizeMode="none"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

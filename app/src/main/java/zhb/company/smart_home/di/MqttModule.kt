@@ -26,7 +26,9 @@ import zhb.company.smart_home.data.garden.Node1Repository
 import zhb.company.smart_home.data.garden.Node2Repository
 import zhb.company.smart_home.data.garden.Node6Repository
 import zhb.company.smart_home.domain.GoodNightUseCase
+import zhb.company.smart_home.data.wall.RadioCommandServer
 import zhb.company.smart_home.data.wall.RadioPlayer
+import zhb.company.smart_home.data.wall.RadioRemote
 import zhb.company.smart_home.data.wall.VoiceControl
 import zhb.company.smart_home.data.wall.TabletReporter
 import zhb.company.smart_home.data.wall.WallMode
@@ -75,6 +77,14 @@ val mqttModule = module {
     single { WeatherRepository(httpClient = get(), cacheFile = File(androidContext().filesDir, "forecast.json")) }
     single { RadioPlayer(androidContext()) }
     single { VoiceControl(androidContext(), radio = get()) }
+    // Radio commands over MQTT: the tablet answers them (wall mode only), phones send them.
+    single(createdAtStart = true) { RadioCommandServer(mqtt = get(), radio = get(), wallMode = get(), scope = get(named(APP_SCOPE))) }
+    single {
+        RadioRemote(
+            mqtt = get(), auth = get(), brokers = get(),
+            configSource = get<FirebaseRtdbApi>(), connector = get(),
+        )
+    }
     single { TabletReporter(context = androidContext(), mqtt = get(), scope = get(named(APP_SCOPE))) }
     single {
         WallMode(
