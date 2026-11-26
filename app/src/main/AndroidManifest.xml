@@ -10,6 +10,15 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Wall display mode: Wi-Fi signal in the tablet's heartbeat. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Wall display mode: voice commands for the radio (asked the first time the microphone is tapped). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Android 11+: the speech recognizer service must be visible to the app. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:name=".SmartHomeApp"

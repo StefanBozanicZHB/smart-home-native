@@ -27,6 +27,7 @@ import zhb.company.smart_home.data.garden.Node2Repository
 import zhb.company.smart_home.data.garden.Node6Repository
 import zhb.company.smart_home.domain.GoodNightUseCase
 import zhb.company.smart_home.data.wall.RadioPlayer
+import zhb.company.smart_home.data.wall.VoiceControl
 import zhb.company.smart_home.data.wall.TabletReporter
 import zhb.company.smart_home.data.wall.WallMode
 import zhb.company.smart_home.data.wall.WeatherRepository
@@ -73,6 +74,7 @@ val mqttModule = module {
     // Wall display (tablet on the wall).
     single { WeatherRepository(httpClient = get(), cacheFile = File(androidContext().filesDir, "forecast.json")) }
     single { RadioPlayer(androidContext()) }
+    single { VoiceControl(androidContext(), radio = get()) }
     single { TabletReporter(context = androidContext(), mqtt = get(), scope = get(named(APP_SCOPE))) }
     single {
         WallMode(

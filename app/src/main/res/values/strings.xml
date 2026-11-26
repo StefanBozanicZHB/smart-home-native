@@ -701,6 +701,13 @@
     <string name="wall_radio_pause">Pauziraj radio</string>
     <string name="wall_radio_volume_down">Tiše</string>
     <string name="wall_radio_volume_up">Glasnije</string>
+    <string name="wall_voice_listen">Glasovna komanda</string>
+    <string name="wall_voice_listening">Slušam… (npr. „pusti Naxi“, „glasnije“, „pauza“)</string>
+    <string name="wall_voice_not_understood">Nisam razumeo: „%1$s“</string>
+    <string name="wall_voice_no_speech">Nisam čuo komandu.</string>
+    <string name="wall_voice_network">Prepoznavanje govora traži internet.</string>
+    <string name="wall_voice_no_permission">Mikrofon nije dozvoljen.</string>
+    <string name="wall_voice_unavailable">Prepoznavanje govora nije dostupno.</string>
     <string name="wall_radio_connecting">Povezivanje…</string>
     <string name="wall_radio_failed">Stanica se ne javlja, pokušavam ponovo…</string>
     <string name="wall_problem_signed_out">Niste prijavljeni: otvorite aplikaciju (zupčanik) i prijavite se jednom.</string>

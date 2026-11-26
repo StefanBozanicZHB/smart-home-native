@@ -89,6 +89,29 @@ class RadioPlayer(private val context: Context) {
         player = null
     }
 
+    /** The next station in the list (from the chosen one), playing. */
+    fun next() {
+        val all = RadioStations.ALL
+        val i = all.indexOf(_state.value.station)
+        play(all[(i + 1).mod(all.size)])
+    }
+
+    /** Quiet while the voice command is being listened to; back to normal afterwards. */
+    fun duck(on: Boolean) {
+        player?.volume = if (on) DUCK_VOLUME else 1f
+    }
+
+    fun setVolume(level: Int) {
+        val a = audio ?: return
+        a.setStreamVolume(AudioManager.STREAM_MUSIC, level.coerceIn(0, a.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0)
+        refreshVolume()
+    }
+
+    fun changeVolume(steps: Int) {
+        val a = audio ?: return
+        setVolume(a.getStreamVolume(AudioManager.STREAM_MUSIC) + steps)
+    }
+
     fun volumeUp() = adjust(AudioManager.ADJUST_RAISE)
 
     fun volumeDown() = adjust(AudioManager.ADJUST_LOWER)
@@ -139,5 +162,6 @@ class RadioPlayer(private val context: Context) {
 
     private companion object {
         const val RETRY_MS = 5_000L
+        const val DUCK_VOLUME = 0.15f
     }
 }

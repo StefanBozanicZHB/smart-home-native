@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 import zhb.company.smart_home.data.mqtt.SmartHomeRepository
 import zhb.company.smart_home.data.wall.RadioPlayer
+import zhb.company.smart_home.data.wall.VoiceControl
 import zhb.company.smart_home.data.wall.TabletReporter
 import zhb.company.smart_home.ui.navigation.Destination
 import zhb.company.smart_home.ui.navigation.SmartHomeNavGraph
@@ -48,6 +49,7 @@ fun WallHost(activity: Activity, darkTheme: Boolean, lastTouchMs: LongState) {
     val repository: SmartHomeRepository = koinInject()
     val reporter: TabletReporter = koinInject()
     val radio: RadioPlayer = koinInject()
+    val voice: VoiceControl = koinInject()
     var showApp by rememberSaveable { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
@@ -74,6 +76,7 @@ fun WallHost(activity: Activity, darkTheme: Boolean, lastTouchMs: LongState) {
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
+            voice.release()
             radio.release() // the radio belongs to the wall: off with it
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

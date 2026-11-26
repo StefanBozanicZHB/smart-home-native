@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.VolumeDown
@@ -57,6 +58,8 @@ import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import zhb.company.smart_home.data.wall.RadioPlayer
+import zhb.company.smart_home.data.wall.VoiceControl
+import zhb.company.smart_home.data.wall.VoiceState
 import zhb.company.smart_home.data.wall.RadioStations
 import zhb.company.smart_home.R
 import zhb.company.smart_home.data.wall.WallProblem
@@ -448,10 +451,23 @@ private fun YardPanel(yard: WallYard?, modifier: Modifier) {
 
 /** Internet radio: station buttons, play/pause, media volume down/up and what is playing. */
 @Composable
-private fun RadioPanel(modifier: Modifier, radio: RadioPlayer = koinInject()) {
+private fun RadioPanel(modifier: Modifier, radio: RadioPlayer = koinInject(), voice: VoiceControl = koinInject()) {
     val c = LocalWallColors.current
     val r by radio.state.collectAsStateWithLifecycle()
+    val v by voice.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { radio.refreshVolume() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val askMic = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) voice.listen() else voice.permissionDenied()
+    }
+    fun onMic() {
+        when {
+            v is VoiceState.Listening -> voice.cancel()
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED -> voice.listen()
+            else -> askMic.launch(android.Manifest.permission.RECORD_AUDIO)
+        }
+    }
     Panel(modifier) {
         Head(stringResource(R.string.wall_radio))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -484,6 +500,15 @@ private fun RadioPanel(modifier: Modifier, radio: RadioPlayer = koinInject()) {
                     modifier = Modifier.size(34.dp),
                 )
             }
+            val listening = v is VoiceState.Listening
+            IconButton(onClick = ::onMic, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.Filled.Mic,
+                    contentDescription = stringResource(R.string.wall_voice_listen),
+                    tint = if (listening) c.bg else c.fg,
+                    modifier = Modifier.clip(CircleShape).background(if (listening) c.accent else Color.Transparent).padding(6.dp).size(26.dp),
+                )
+            }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = radio::volumeDown, modifier = Modifier.size(44.dp)) {
                 Icon(Icons.Outlined.VolumeDown, contentDescription = stringResource(R.string.wall_radio_volume_down), tint = c.muted)
@@ -493,8 +518,10 @@ private fun RadioPanel(modifier: Modifier, radio: RadioPlayer = koinInject()) {
                 Icon(Icons.Outlined.VolumeUp, contentDescription = stringResource(R.string.wall_radio_volume_up), tint = c.muted)
             }
         }
-        // What is playing, or why not (only while a station is on).
+        // The voice command first (while listening and a few seconds after), else what is playing.
+        val voiceLine = voiceText(v)
         val line = when {
+            voiceLine != null -> voiceLine
             !r.playing -> null
             r.failed -> stringResource(R.string.wall_radio_failed)
             r.buffering -> stringResource(R.string.wall_radio_connecting)
@@ -502,12 +529,27 @@ private fun RadioPanel(modifier: Modifier, radio: RadioPlayer = koinInject()) {
         }
         Text(
             line.orEmpty(),
-            color = if (r.failed) c.accent else c.muted,
+            color = if (voiceLine != null) c.fg else if (r.failed) c.accent else c.muted,
             fontSize = 12.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+private fun voiceText(v: VoiceState): String? = when (v) {
+    VoiceState.Idle -> null
+    is VoiceState.Listening -> if (v.heard.isBlank()) stringResource(R.string.wall_voice_listening) else "„${v.heard}“"
+    is VoiceState.Done -> if (v.command != null) "✓ „${v.heard}“" else stringResource(R.string.wall_voice_not_understood, v.heard)
+    is VoiceState.Failed -> stringResource(
+        when (v.reason) {
+            VoiceState.Reason.NO_SPEECH -> R.string.wall_voice_no_speech
+            VoiceState.Reason.NETWORK -> R.string.wall_voice_network
+            VoiceState.Reason.NO_PERMISSION -> R.string.wall_voice_no_permission
+            VoiceState.Reason.BUSY, VoiceState.Reason.UNAVAILABLE -> R.string.wall_voice_unavailable
+        },
+    )
 }
 
 // ---------------------------------------------------------------- bottom strip
