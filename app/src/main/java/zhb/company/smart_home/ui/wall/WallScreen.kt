@@ -468,26 +468,30 @@ private fun RadioPanel(modifier: Modifier, radio: RadioPlayer = koinInject(), vo
             else -> askMic.launch(android.Manifest.permission.RECORD_AUDIO)
         }
     }
-    Panel(modifier) {
-        Head(stringResource(R.string.wall_radio))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            RadioStations.ALL.forEach { st ->
-                val selected = r.station?.id == st.id && r.playing
-                Text(
-                    st.name,
-                    color = if (selected) c.bg else c.fg,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(50))
-                        .background(if (selected) c.accent else Color.Transparent)
-                        .border(1.dp, if (selected) c.accent else c.line, RoundedCornerShape(50))
-                        .clickable { if (selected) radio.pause() else radio.play(st) }
-                        .padding(vertical = 8.dp),
-                )
+    Panel(modifier, padding = 10) {
+        // Three stations per row; the panel has room for two rows.
+        RadioStations.ALL.chunked(3).forEachIndexed { row, stations ->
+            Row(Modifier.fillMaxWidth().padding(top = if (row == 0) 0.dp else 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                stations.forEach { st ->
+                    val selected = r.station?.id == st.id && r.playing
+                    Text(
+                        st.name,
+                        color = if (selected) c.bg else c.fg,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) c.accent else Color.Transparent)
+                            .border(1.dp, if (selected) c.accent else c.line, RoundedCornerShape(50))
+                            .clickable { if (selected) radio.pause() else radio.play(st) }
+                            .padding(vertical = 7.dp),
+                    )
+                }
+                // Keep the buttons the same width in a shorter last row.
+                repeat(3 - stations.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         Spacer(Modifier.weight(1f))

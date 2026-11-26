@@ -696,7 +696,6 @@
     <string name="wall_battery">tablet %1$d %% · na bateriji</string>
     <string name="wall_battery_charging">tablet %1$d %% · puni se</string>
     <string name="wall_open_app">Otvori aplikaciju</string>
-    <string name="wall_radio">Radio</string>
     <string name="wall_radio_play">Pusti radio</string>
     <string name="wall_radio_pause">Pauziraj radio</string>
     <string name="wall_radio_volume_down">Tiše</string>
@@ -710,7 +709,7 @@
     <string name="wall_voice_unavailable">Prepoznavanje govora nije dostupno.</string>
     <string name="radio_voice_name">Radio glasom</string>
     <string name="radio_voice_description">Glasovna komanda za radio na zidnom tabletu</string>
-    <string name="radio_voice_prompt">Radio na tabletu: npr. „pusti Naxi“, „tiše“, „pauza“</string>
+    <string name="radio_voice_prompt">Radio na tabletu: npr. „pusti Naxi“, „pusti Karolinu“, „tiše“, „pauza“</string>
     <string name="radio_voice_not_understood">Nisam razumeo: „%1$s“</string>
     <string name="radio_voice_done">Tablet: „%1$s“ ✓</string>
     <string name="radio_voice_rejected">Tablet nije prihvatio komandu.</string>

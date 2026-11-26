@@ -22,6 +22,11 @@ class VoiceCommandsTest {
         assertEquals(PlayStation("play"), p("pusti plej"))
         assertEquals(PlayStation("radios"), p("Pusti Radio S"))
         assertEquals(PlayStation("radios"), p("radio es"))
+        assertEquals(PlayStation("tdi"), p("pusti TDI"))
+        assertEquals(PlayStation("tdi"), p("pusti te de i"))
+        assertEquals(PlayStation("hitfm"), p("Pusti Hit FM"))
+        assertEquals(PlayStation("hitfm"), p("prebaci na hit"))
+        assertEquals(PlayStation("karolina"), p("pusti Karolinu"))
     }
 
     @Test
