@@ -26,7 +26,6 @@ import zhb.company.smart_home.data.garden.Node1Repository
 import zhb.company.smart_home.data.garden.Node2Repository
 import zhb.company.smart_home.data.garden.Node6Repository
 import zhb.company.smart_home.domain.GoodNightUseCase
-import zhb.company.smart_home.data.wall.DoorLog
 import zhb.company.smart_home.data.wall.RadioPlayer
 import zhb.company.smart_home.data.wall.TabletReporter
 import zhb.company.smart_home.data.wall.WallMode
@@ -71,8 +70,7 @@ val mqttModule = module {
     single(createdAtStart = true) { Node3Repository(mqtt = get(), scope = get(named(APP_SCOPE))) }
     single(createdAtStart = true) { Node6Repository(mqtt = get(), scope = get(named(APP_SCOPE))) }
     single { GoodNightUseCase(get(), get(), get()) }
-    // Wall display (tablet on the wall). The door log listens from the start, for retained events.
-    single(createdAtStart = true) { DoorLog(mqtt = get()) }
+    // Wall display (tablet on the wall).
     single { WeatherRepository(httpClient = get(), cacheFile = File(androidContext().filesDir, "forecast.json")) }
     single { RadioPlayer(androidContext()) }
     single { TabletReporter(context = androidContext(), mqtt = get(), scope = get(named(APP_SCOPE))) }

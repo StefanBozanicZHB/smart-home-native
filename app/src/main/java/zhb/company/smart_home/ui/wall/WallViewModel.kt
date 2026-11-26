@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import zhb.company.smart_home.data.door.Node3Repository
 import zhb.company.smart_home.data.garden.Node1Repository
 import zhb.company.smart_home.data.garden.Node2Repository
 import zhb.company.smart_home.data.heating.Node5Repository
@@ -24,8 +23,6 @@ import zhb.company.smart_home.data.history.HistoryRepository
 import zhb.company.smart_home.data.mqtt.MqttConnectionState
 import zhb.company.smart_home.data.mqtt.NodeStatus
 import zhb.company.smart_home.data.mqtt.SmartHomeRepository
-import zhb.company.smart_home.data.wall.DoorLog
-import zhb.company.smart_home.data.wall.DoorLogEntry
 import zhb.company.smart_home.data.wall.TabletBattery
 import zhb.company.smart_home.data.wall.TabletReporter
 import zhb.company.smart_home.data.wall.WallMode
@@ -62,8 +59,6 @@ data class WallHeating(
     val lastRunDay: LocalDate?,
 )
 
-data class WallDoor(val known: Boolean, val lockOpen: Boolean, val readerOk: Boolean, val events: List<DoorLogEntry>)
-
 data class WallYard(
     val neonOn: Boolean,
     val neonAt: String?,
@@ -83,7 +78,6 @@ data class WallState(
     val forecast: Forecast? = null,
     val rooms: List<WallRoom> = emptyList(),
     val heating: WallHeating? = null,
-    val door: WallDoor = WallDoor(false, false, true, emptyList()),
     val yard: WallYard? = null,
     val footer: WallFooter = WallFooter(0, NodeLabels.ACTIVE.size, false, null),
     val problem: WallProblem? = null,
@@ -94,9 +88,7 @@ class WallViewModel(
     mqtt: SmartHomeRepository,
     node1: Node1Repository,
     node2: Node2Repository,
-    node3: Node3Repository,
     node5: Node5Repository,
-    doorLog: DoorLog,
     weather: WeatherRepository,
     reporter: TabletReporter,
     wallMode: WallMode,
@@ -127,12 +119,12 @@ class WallViewModel(
     }
 
     private val house = combine(mqtt.state, mqtt.connectionState, node5.snapshot, minute) { s, c, h, now -> Quad(s, c, h, now) }
-    private val yardDoor = combine(node1.snapshot, node2.state, node3.snapshot, doorLog.entries) { n1, n2, n3, log -> Quad(n1, n2, n3, log) }
+    private val yard = combine(node1.snapshot, node2.state) { n1, n2 -> n1 to n2 }
     private val extras = combine(weather.forecast, reporter.battery, wallMode.problem, day, combine(month, monthLoaded) { m, l -> m to l }) { f, b, p, d, m ->
         Extras(f, b, p, d, m.first, m.second)
     }
 
-    val state: StateFlow<WallState> = combine(house, yardDoor, extras) { (home, conn, heat, now), (n1, n2, n3, log), x ->
+    val state: StateFlow<WallState> = combine(house, yard, extras) { (home, conn, heat, now), (n1, n2), x ->
         val connected = conn is MqttConnectionState.Connected
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
@@ -168,12 +160,6 @@ class WallViewModel(
                 ),
                 lastRunEndMs = HeatingDay.lastRunEnd(x.day),
                 lastRunDay = lastRunDay,
-            ),
-            door = WallDoor(
-                known = n3.state != null,
-                lockOpen = n3.state?.lockOpen == true,
-                readerOk = n3.state?.readerOk != false,
-                events = log,
             ),
             yard = WallYard(
                 neonOn = n2?.neon == true,

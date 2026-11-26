@@ -683,19 +683,6 @@
     <string name="wall_heating_main_off">isključen</string>
     <string name="wall_date_short">%1$d. %2$s</string>
     <string name="wall_yesterday">juče %1$s</string>
-    <string name="wall_door">Ulazna vrata</string>
-    <string name="wall_door_locked">zaključana</string>
-    <string name="wall_door_open">otključana</string>
-    <string name="wall_door_reader">Čitač kartica</string>
-    <string name="wall_door_reader_down">ne radi</string>
-    <string name="wall_door_no_events">Nema ulazaka otkad je ekran uključen.</string>
-    <string name="wall_access_button">dugme iznutra</string>
-    <string name="wall_access_app">aplikacija</string>
-    <string name="wall_access_card">kartica · %1$s</string>
-    <string name="wall_access_card_known">poznata</string>
-    <string name="wall_access_unknown_card">nepoznata kartica</string>
-    <string name="wall_access_granted">otvoreno</string>
-    <string name="wall_access_denied">odbijeno</string>
     <string name="wall_yard">Dvorište i bazen</string>
     <string name="wall_yard_lights">Neon / lampa</string>
     <string name="wall_yard_fountain">Fontana</string>
@@ -709,6 +696,7 @@
     <string name="wall_battery">tablet %1$d %% · na bateriji</string>
     <string name="wall_battery_charging">tablet %1$d %% · puni se</string>
     <string name="wall_open_app">Otvori aplikaciju</string>
+    <string name="wall_radio">Radio</string>
     <string name="wall_radio_play">Pusti radio</string>
     <string name="wall_radio_pause">Pauziraj radio</string>
     <string name="wall_radio_volume_down">Tiše</string>

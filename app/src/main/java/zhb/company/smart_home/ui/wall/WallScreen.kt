@@ -59,10 +59,8 @@ import org.koin.compose.koinInject
 import zhb.company.smart_home.data.wall.RadioPlayer
 import zhb.company.smart_home.data.wall.RadioStations
 import zhb.company.smart_home.R
-import zhb.company.smart_home.data.wall.DoorLogEntry
 import zhb.company.smart_home.data.wall.WallProblem
 import zhb.company.smart_home.data.wall.WeatherRepository
-import zhb.company.smart_home.domain.door.AccessMethod
 import zhb.company.smart_home.domain.heating.HeatPumpStatus
 import zhb.company.smart_home.domain.wall.Forecast
 import zhb.company.smart_home.domain.wall.SunTimes
@@ -84,13 +82,12 @@ fun WallScreen(darkTheme: Boolean, night: Boolean, onOpenApp: () -> Unit, viewMo
                 Column(Modifier.weight(5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ClockPanel()
                     WeatherPanel(state, Modifier.weight(1f))
-                    RadioPanel()
                 }
                 Column(Modifier.weight(6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RoomsPanel(state.rooms)
                     state.heating?.let { HeatingPanel(it, state.nowMs) }
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DoorPanel(state.door, state.nowMs, Modifier.weight(1f).fillMaxHeight())
+                        RadioPanel(Modifier.weight(1f).fillMaxHeight())
                         YardPanel(state.yard, Modifier.weight(1f).fillMaxHeight())
                     }
                     Footer(state, onOpenApp)
@@ -412,39 +409,7 @@ private fun dayTime(ms: Long, nowMs: Long): String {
     }
 }
 
-// ---------------------------------------------------------------- right: door and yard
-
-@Composable
-private fun DoorPanel(door: WallDoor, nowMs: Long, modifier: Modifier) {
-    val c = LocalWallColors.current
-    Panel(modifier) {
-        Head(stringResource(R.string.wall_door)) {
-            when {
-                !door.known -> Pill(NO_VALUE, c.muted)
-                door.lockOpen -> Pill(stringResource(R.string.wall_door_open), c.accent)
-                else -> Pill(stringResource(R.string.wall_door_locked), c.ok)
-            }
-        }
-        if (!door.readerOk) KeyValue(stringResource(R.string.wall_door_reader), stringResource(R.string.wall_door_reader_down), first = true, valueColor = c.accent)
-        if (door.events.isEmpty()) {
-            Text(stringResource(R.string.wall_door_no_events), color = c.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
-        }
-        door.events.forEachIndexed { i, e -> KeyValue(dayTime(e.atMs, nowMs), accessText(e), first = i == 0 && door.readerOk) }
-    }
-}
-
-@Composable
-private fun accessText(e: DoorLogEntry): String {
-    val ev = e.event
-    return when {
-        ev.method == AccessMethod.BUTTON -> stringResource(R.string.wall_access_button)
-        ev.method == AccessMethod.APP -> stringResource(R.string.wall_access_app)
-        ev.method == AccessMethod.TAG && ev.granted -> stringResource(R.string.wall_access_card, ev.name ?: stringResource(R.string.wall_access_card_known))
-        ev.method == AccessMethod.TAG -> stringResource(R.string.wall_access_unknown_card)
-        ev.granted -> stringResource(R.string.wall_access_granted)
-        else -> stringResource(R.string.wall_access_denied)
-    }
-}
+// ---------------------------------------------------------------- right: yard
 
 @Composable
 private fun YardPanel(yard: WallYard?, modifier: Modifier) {
@@ -479,67 +444,69 @@ private fun YardPanel(yard: WallYard?, modifier: Modifier) {
     }
 }
 
-// ---------------------------------------------------------------- left: radio
+// ---------------------------------------------------------------- right: radio
 
-/** Internet radio: a station button per station, play/pause, media volume down/up. */
+/** Internet radio: station buttons, play/pause, media volume down/up and what is playing. */
 @Composable
-private fun RadioPanel(radio: RadioPlayer = koinInject()) {
+private fun RadioPanel(modifier: Modifier, radio: RadioPlayer = koinInject()) {
     val c = LocalWallColors.current
     val r by radio.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { radio.refreshVolume() }
-    Panel(Modifier.fillMaxWidth(), padding = 6) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (r.playing) radio.pause() else radio.resume() }, modifier = Modifier.size(44.dp)) {
+    Panel(modifier) {
+        Head(stringResource(R.string.wall_radio))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RadioStations.ALL.forEach { st ->
+                val selected = r.station?.id == st.id && r.playing
+                Text(
+                    st.name,
+                    color = if (selected) c.bg else c.fg,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (selected) c.accent else Color.Transparent)
+                        .border(1.dp, if (selected) c.accent else c.line, RoundedCornerShape(50))
+                        .clickable { if (selected) radio.pause() else radio.play(st) }
+                        .padding(vertical = 8.dp),
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (r.playing) radio.pause() else radio.resume() }, modifier = Modifier.size(48.dp)) {
                 Icon(
                     if (r.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     contentDescription = stringResource(if (r.playing) R.string.wall_radio_pause else R.string.wall_radio_play),
                     tint = if (r.playing) c.accent else c.fg,
-                    modifier = Modifier.size(30.dp),
+                    modifier = Modifier.size(34.dp),
                 )
             }
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                RadioStations.ALL.forEach { st ->
-                    val selected = r.station?.id == st.id && r.playing
-                    Text(
-                        st.name,
-                        color = if (selected) c.bg else c.fg,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) c.accent else Color.Transparent)
-                            .border(1.dp, if (selected) c.accent else c.line, RoundedCornerShape(50))
-                            .clickable { if (selected) radio.pause() else radio.play(st) }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                    )
-                }
-            }
-            IconButton(onClick = radio::volumeDown, modifier = Modifier.size(40.dp)) {
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = radio::volumeDown, modifier = Modifier.size(44.dp)) {
                 Icon(Icons.Outlined.VolumeDown, contentDescription = stringResource(R.string.wall_radio_volume_down), tint = c.muted)
             }
-            Text("${r.volume}", color = c.muted, fontSize = 13.sp, modifier = Modifier.width(20.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            IconButton(onClick = radio::volumeUp, modifier = Modifier.size(40.dp)) {
+            Text("${r.volume}", color = c.muted, fontSize = 14.sp, modifier = Modifier.width(24.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            IconButton(onClick = radio::volumeUp, modifier = Modifier.size(44.dp)) {
                 Icon(Icons.Outlined.VolumeUp, contentDescription = stringResource(R.string.wall_radio_volume_up), tint = c.muted)
             }
         }
-        // What is playing, or why not, under the buttons (only while a station is on).
+        // What is playing, or why not (only while a station is on).
         val line = when {
             !r.playing -> null
             r.failed -> stringResource(R.string.wall_radio_failed)
             r.buffering -> stringResource(R.string.wall_radio_connecting)
             else -> r.title
         }
-        if (line != null) {
-            Text(
-                line,
-                color = if (r.failed) c.accent else c.muted,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 12.dp, bottom = 4.dp),
-            )
-        }
+        Text(
+            line.orEmpty(),
+            color = if (r.failed) c.accent else c.muted,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
