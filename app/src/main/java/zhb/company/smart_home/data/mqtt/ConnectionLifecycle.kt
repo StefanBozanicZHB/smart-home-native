@@ -12,12 +12,15 @@ import kotlinx.coroutines.launch
  * - back in the foreground → [SmartHomeRepository.resume] (reconnect at once, retained topics
  *   bring the state up to date);
  * - network available again → [SmartHomeRepository.onNetworkAvailable].
- * Short app switches (under [pauseAfterMs]) keep the connection.
+ * Short app switches (under [pauseAfterMs]) keep the connection, and so does the wall tablet
+ * ([keepConnected]): it must keep reporting (heartbeat) while a system screen is open.
  */
 class ConnectionLifecycle(
     private val repository: SmartHomeRepository,
     private val scope: CoroutineScope,
     private val pauseAfterMs: Long = 60_000,
+    /** True while the connection must stay open in the background too (the wall tablet). */
+    private val keepConnected: () -> Boolean = { false },
 ) {
     private var pauseJob: Job? = null
 
@@ -33,7 +36,7 @@ class ConnectionLifecycle(
         pauseJob?.cancel()
         pauseJob = scope.launch {
             delay(pauseAfterMs)
-            repository.pause()
+            if (!keepConnected()) repository.pause()
         }
     }
 

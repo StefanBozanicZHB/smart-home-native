@@ -53,7 +53,10 @@ val mqttModule = module {
             configSource = get<FirebaseRtdbApi>(), connector = get(),
         )
     }
-    single { ConnectionLifecycle(repository = get(), scope = get(named(APP_SCOPE))) }
+    single {
+        val koin = getKoin()
+        ConnectionLifecycle(repository = get(), scope = get(named(APP_SCOPE)), keepConnected = { koin.get<WallMode>().isOn })
+    }
     // Created at start so it is listening before the first connect delivers retained messages.
     single(createdAtStart = true) {
         Node5Repository(

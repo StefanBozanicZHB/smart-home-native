@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Process
 import android.os.SystemClock
@@ -35,8 +36,8 @@ data class TabletBattery(val percent: Int, val charging: Boolean, val plugged: S
 /**
  * Reports the wall tablet over MQTT like a node, so the logger records it and Node 8 can later
  * drive its charger (`docs/wall_display.md`): retained `tablet1/status` (`online`, and `offline`
- * as the Last Will) and retained `tablet1/state` every [INTERVAL_MS] and whenever the battery level
- * or charging changes. Active only while the wall mode is on.
+ * as the Last Will), `tablet1/heartbeat` every [INTERVAL_MS] (the notifier's liveness check) and
+ * retained `tablet1/state` every [INTERVAL_MS] and whenever the battery level or charging changes. Active only while the wall mode is on.
  */
 class TabletReporter(
     private val context: Context,
@@ -51,6 +52,7 @@ class TabletReporter(
 
     private var job: Job? = null
     private var seq = 0L
+    private var connects = 0L
     private var receiver: BroadcastReceiver? = null
 
     @Synchronized
@@ -75,8 +77,18 @@ class TabletReporter(
             val connected = mqtt.connectionState.map { it is MqttConnectionState.Connected }.distinctUntilChanged()
             // Level and charging changes publish at once; temperature alone waits for the next minute.
             val trigger = combine(connected, battery.map { it?.percent to it?.charging }.distinctUntilChanged(), night) { c, _, _ -> c }
+            // `online` on every connect, then a heartbeat every minute like the nodes: the notifier
+            // counts a node with a `status` as alive only while heartbeats come (180 s timeout).
             launch {
-                connected.collect { if (it) mqtt.publish(STATUS_TOPIC, ONLINE, retain = true, qos = MqttQualityOfService.AT_LEAST_ONCE) }
+                connected.collectLatest { isConnected ->
+                    if (!isConnected) return@collectLatest
+                    connects++
+                    mqtt.publish(STATUS_TOPIC, ONLINE, retain = true, qos = MqttQualityOfService.AT_LEAST_ONCE)
+                    while (isActive) {
+                        publishHeartbeat()
+                        delay(INTERVAL_MS)
+                    }
+                }
             }
             trigger.collectLatest { isConnected ->
                 if (!isConnected) return@collectLatest
@@ -93,11 +105,31 @@ class TabletReporter(
         mqtt.publish(STATUS_TOPIC, OFFLINE, retain = true, qos = MqttQualityOfService.AT_LEAST_ONCE)
     }
 
+    /** Same fields as the nodes' `heartbeat` (`fw`, `up`, `rssi`, `mqtt`), not retained. */
+    private suspend fun publishHeartbeat() {
+        val payload = buildJsonObject {
+            put("fw", "app-${BuildConfig.VERSION_NAME}")
+            put("up", uptimeSeconds())
+            put("rssi", wifiRssi()?.let(::JsonPrimitive) ?: JsonNull)
+            put("mqtt", connects)
+        }.toString()
+        mqtt.publish(HEARTBEAT_TOPIC, payload, retain = false, qos = MqttQualityOfService.AT_MOST_ONCE)
+    }
+
+    private fun uptimeSeconds() = (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()) / 1000
+
+    /** Wi-Fi signal (dBm), null without Wi-Fi. */
+    @Suppress("DEPRECATION") // connectionInfo: the replacement needs API 31; the tablet runs 24
+    private fun wifiRssi(): Int? = runCatching {
+        val info = context.applicationContext.getSystemService(WifiManager::class.java)?.connectionInfo
+        info?.rssi?.takeIf { info.networkId != -1 && it > -127 && it < 0 }
+    }.getOrNull()
+
     private suspend fun publishState() {
         val b = battery.value
         val payload = buildJsonObject {
             put("seq", ++seq)
-            put("up", (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()) / 1000)
+            put("up", uptimeSeconds())
             put("battery", b?.percent?.let(::JsonPrimitive) ?: JsonNull)
             put("charging", b?.charging?.let(::JsonPrimitive) ?: JsonNull)
             put("plugged", b?.plugged?.let(::JsonPrimitive) ?: JsonNull)
@@ -131,6 +163,7 @@ class TabletReporter(
     companion object {
         const val STATUS_TOPIC = "bozaSub/kuca/tablet1/status"
         const val STATE_TOPIC = "bozaSub/kuca/tablet1/state"
+        const val HEARTBEAT_TOPIC = "bozaSub/kuca/tablet1/heartbeat"
         const val ONLINE = "online"
         const val OFFLINE = "offline"
         const val INTERVAL_MS = 60_000L
