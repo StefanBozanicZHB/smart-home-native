@@ -20,6 +20,8 @@ data class Node3Snapshot(val state: Node3State? = null, val lastAccess: AccessEv
 object Node3Topics {
     const val BASE = "bozaSub/kuca/node3/"
     const val DOOR_OPEN = "${BASE}door/open"
+    const val PHONES_PAIR = "${BASE}phones/pair"
+    const val PHONES_REMOVE = "${BASE}phones/remove"
     const val STATE = "state"
     const val ACCESS = "access"
 }
@@ -41,6 +43,14 @@ class Node3Repository(
 
     /** Opens the lock for 3 s. */
     suspend fun openDoor(): CommandOutcome = commands.send(Node3Topics.DOOR_OPEN) { id -> NodeJson.idOnly(id) }
+
+    /** Lets a phone pair at the reader for [seconds] (10-300). */
+    suspend fun allowPhonePairing(seconds: Int = 120): CommandOutcome =
+        commands.send(Node3Topics.PHONES_PAIR) { id -> """{"id":"$id","on":true,"seconds":$seconds}""" }
+
+    /** Removes a paired phone by its id (16 hex digits). */
+    suspend fun removePhone(phoneIdHex: String): CommandOutcome =
+        commands.send(Node3Topics.PHONES_REMOVE) { id -> """{"id":"$id","phone":"$phoneIdHex"}""" }
 
     private fun onMessage(path: String, payload: String) {
         when (path) {

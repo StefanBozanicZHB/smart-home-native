@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Front door key (Node 3): the reader selects this AID, see domain/door/DoorKeyProtocol.kt.
+     requireDeviceUnlock: a locked phone does not answer, so a lost phone does not open the door. -->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/door_key_service"
+    android:requireDeviceUnlock="true">
+    <aid-group
+        android:category="other"
+        android:description="@string/door_key_service">
+        <aid-filter android:name="F05A4842445231" />
+    </aid-group>
+</host-apdu-service>

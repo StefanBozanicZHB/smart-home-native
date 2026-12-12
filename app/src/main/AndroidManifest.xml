@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Wall display mode: voice commands for the radio (asked the first time the microphone is tapped). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Phone as the front door key (Node 3 NFC reader, host card emulation). Optional: the wall
+         tablet has no NFC. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
 
     <!-- Android 11+: the speech recognizer service must be visible to the app. -->
     <queries>
@@ -133,6 +137,19 @@
             <meta-data
                 android:name="android.service.quicksettings.ACTIVE_TILE"
                 android:value="true" />
+        </service>
+        <!-- Phone as the front door key: answers the Node 3 NFC reader. Only the system NFC service
+             can bind it (BIND_NFC_SERVICE). -->
+        <service
+            android:name=".data.door.DoorKeyApduService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/door_key_apdu_service" />
         </service>
         <!-- Front door tile in Quick Settings. ACTIVE_TILE: bound only for a tap, not every time the
              panel opens. -->

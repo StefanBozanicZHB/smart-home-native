@@ -2,7 +2,9 @@ package zhb.company.smart_home.ui.settings
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.nfc.NfcAdapter
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -84,6 +86,7 @@ fun SystemSettingsDialog(onDismiss: () -> Unit, onSignedOut: () -> Unit = {}, vi
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (!state.wallMode) DoorKeySetting(viewModel)
             }
         },
     )
@@ -175,5 +178,81 @@ private fun QuietHoursSetting(quiet: QuietHours, onIntent: (SettingsIntent) -> U
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * The phone as the front door key (Node 3, NFC). Shown only on phones with NFC card emulation.
+ * "Upari telefon" makes a new key and opens the pairing window on the door; holding the phone to the
+ * reader then hands the key over.
+ */
+@Composable
+private fun DoorKeySetting(viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)) return
+    val paired by viewModel.doorKeyPaired.collectAsState()
+    val pairing by viewModel.doorKeyPairing.collectAsState()
+    val nodeIssue by viewModel.doorKeyNodeIssue.collectAsState()
+    var nfcOn by remember { mutableStateOf(NfcAdapter.getDefaultAdapter(context)?.isEnabled == true) }
+    LifecycleResumeEffect(Unit) {
+        nfcOn = NfcAdapter.getDefaultAdapter(context)?.isEnabled == true
+        onPauseOrDispose {}
+    }
+    var name by remember { mutableStateOf(Build.MODEL.orEmpty()) }
+
+    Text(
+        stringResource(R.string.settings_door_key),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 16.dp),
+    )
+    Text(
+        stringResource(if (paired) R.string.settings_door_key_paired else R.string.settings_door_key_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (!nfcOn) {
+        Text(
+            stringResource(R.string.settings_door_key_nfc_off),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+        TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }) {
+            Text(stringResource(R.string.settings_door_key_nfc_open))
+        }
+    }
+    when (pairing) {
+        is zhb.company.smart_home.data.door.DoorPhoneKey.Pairing.Waiting -> {
+            Text(stringResource(R.string.settings_door_key_waiting), style = MaterialTheme.typography.bodyMedium)
+            nodeIssue?.let {
+                Text(
+                    stringResource(R.string.settings_door_key_node_failed, it),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            TextButton(onClick = viewModel::cancelPhonePairing) { Text(stringResource(R.string.settings_door_key_cancel)) }
+        }
+        else -> {
+            if (pairing is zhb.company.smart_home.data.door.DoorPhoneKey.Pairing.Done) {
+                Text(stringResource(R.string.settings_door_key_done), style = MaterialTheme.typography.bodyMedium)
+            }
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(24) },
+                label = { Text(stringResource(R.string.settings_door_key_name)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { viewModel.startPhonePairing(name) }, enabled = nfcOn && name.isNotBlank()) {
+                    Text(stringResource(if (paired) R.string.settings_door_key_pair_again else R.string.settings_door_key_pair))
+                }
+                if (paired) {
+                    TextButton(onClick = viewModel::removePhoneKey) {
+                        Text(stringResource(R.string.settings_door_key_remove), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
     }
 }

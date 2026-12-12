@@ -19,7 +19,7 @@ data class Node3State(
 )
 
 enum class AccessMethod(val key: String) {
-    TAG("tag"), BUTTON("button"), APP("app");
+    TAG("tag"), BUTTON("button"), APP("app"), PHONE("phone");
 
     companion object {
         fun fromKey(key: String?): AccessMethod? = entries.firstOrNull { it.key == key }
@@ -32,9 +32,9 @@ data class AccessEvent(
     val atUptimeSeconds: Long,
     val granted: Boolean,
     val method: AccessMethod?,
-    /** Card name for known cards, null otherwise. */
+    /** Card or phone name when granted, null otherwise. */
     val name: String?,
-    /** Last 4 hex digits of the card UID (cards only). */
+    /** Last 4 hex digits of the card UID or the phone id (cards and phones only). */
     val uidEnd: String?,
 ) {
     /**

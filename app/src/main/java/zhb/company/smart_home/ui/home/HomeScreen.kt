@@ -450,6 +450,9 @@ private fun lastAccessText(event: zhb.company.smart_home.domain.door.AccessEvent
             else stringResource(R.string.home_door_denied_tag, event.uidEnd.orEmpty())
         zhb.company.smart_home.domain.door.AccessMethod.BUTTON -> stringResource(R.string.home_door_by_button)
         zhb.company.smart_home.domain.door.AccessMethod.APP -> stringResource(R.string.home_door_by_app)
+        zhb.company.smart_home.domain.door.AccessMethod.PHONE ->
+            if (event.granted) stringResource(R.string.home_door_by_phone, event.name ?: "…${event.uidEnd.orEmpty()}")
+            else stringResource(R.string.home_door_denied_phone, event.uidEnd.orEmpty())
         null -> stringResource(R.string.home_door_by_unknown)
     }
     val ago = secondsAgo?.let { stringResource(R.string.home_door_ago, zhb.company.smart_home.ui.format.Durations.compact(it)) }
