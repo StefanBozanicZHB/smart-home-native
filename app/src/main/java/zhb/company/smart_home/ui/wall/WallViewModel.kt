@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -180,7 +182,10 @@ class WallViewModel(
             ),
             problem = x.problem,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WallState())
+    }
+        // Built off the main thread: every house update (MQTT) recomputes it, and the tablet is slow.
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WallState())
 
     private fun rooms(home: SmartHomeState): List<WallRoom> = listOf(
         WallRoom(R_UPPER, Readings.temperature(home.temperatureLivingRoomUp), Readings.percent(home.humidityLivingRoomUp), home.staleSince(Reading.UPPER_TEMPERATURE)),

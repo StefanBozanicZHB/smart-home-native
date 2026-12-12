@@ -37,9 +37,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -105,7 +107,7 @@ fun WallScreen(darkTheme: Boolean, night: Boolean, onOpenApp: () -> Unit, viewMo
             Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ClockPanel()
-                    WeatherPanel(state, Modifier.weight(1f))
+                    WeatherPanel(state.forecast, state.outdoor, state.nowMs, Modifier.weight(1f))
                 }
                 Column(Modifier.weight(6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RoomsPanel(state.rooms)
@@ -202,9 +204,18 @@ private fun comma(value: Double) = comma(Readings.temperature(value))
 
 // ---------------------------------------------------------------- left: clock
 
-/** The only part that changes every second; it recomposes alone. */
+/** The clock panel; only the digits change every second, the date once a day. */
 @Composable
 private fun ClockPanel() {
+    Panel(Modifier.fillMaxWidth(), padding = 10) {
+        ClockDigits()
+        DateLine()
+    }
+}
+
+/** The only part that recomposes every second. */
+@Composable
+private fun ClockDigits() {
     val c = LocalWallColors.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -213,40 +224,53 @@ private fun ClockPanel() {
             delay(1_000 - now % 1_000)
         }
     }
-    val zone = ZoneId.systemDefault()
-    val time = Instant.ofEpochMilli(now).atZone(zone)
-    val weekdays = stringArrayResource(R.array.wall_weekdays)
-    val months = stringArrayResource(R.array.wall_months)
-    val date = time.toLocalDate()
-    Panel(Modifier.fillMaxWidth(), padding = 10) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text("${time.hour}:%02d".format(time.minute), color = c.fg, style = TextStyle(fontFamily = CondensedLight, fontSize = 116.sp, lineHeight = 116.sp))
-            Text("%02d".format(time.second), color = c.muted, style = TextStyle(fontFamily = Condensed, fontSize = 30.sp), modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
-        }
-        Text(
-            "${weekdays[time.dayOfWeek.value % 7]}, ${date.dayOfMonth}. ${months[date.monthValue - 1]} ${date.year}.",
-            color = c.fg,
-            fontSize = 20.sp,
-            modifier = Modifier.padding(bottom = 2.dp),
-        )
+    val time = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text("${time.hour}:${two(time.minute)}", color = c.fg, style = ClockStyle)
+        Text(two(time.second), color = c.muted, style = SecondsStyle, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
     }
 }
 
-private fun hm(t: ZonedDateTime) = "${t.hour}:%02d".format(t.minute)
+/** Weekday, day, month and year; re-checked every minute, recomposed only when the day changes. */
+@Composable
+private fun DateLine() {
+    val c = LocalWallColors.current
+    var date by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000 - System.currentTimeMillis() % 60_000)
+            date = LocalDate.now()
+        }
+    }
+    val weekdays = stringArrayResource(R.array.wall_weekdays)
+    val months = stringArrayResource(R.array.wall_months)
+    Text(
+        "${weekdays[date.dayOfWeek.value % 7]}, ${date.dayOfMonth}. ${months[date.monthValue - 1]} ${date.year}.",
+        color = c.fg,
+        fontSize = 20.sp,
+        modifier = Modifier.padding(bottom = 2.dp),
+    )
+}
+
+private val ClockStyle = TextStyle(fontFamily = CondensedLight, fontSize = 116.sp, lineHeight = 116.sp)
+private val SecondsStyle = TextStyle(fontFamily = Condensed, fontSize = 30.sp)
+
+/** Two digits without String.format (a Formatter per call): 7 → "07". */
+private fun two(n: Int) = if (n < 10) "0$n" else n.toString()
+
+private fun hm(t: ZonedDateTime) = "${t.hour}:${two(t.minute)}"
 
 private fun hm(ms: Long) = hm(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
 
 // ---------------------------------------------------------------- left: outside and forecast
 
 @Composable
-private fun WeatherPanel(state: WallState, modifier: Modifier) {
+private fun WeatherPanel(forecast: Forecast?, outdoor: WallOutdoor, nowMs: Long, modifier: Modifier) {
     val c = LocalWallColors.current
-    val forecast = state.forecast
-    val outdoor = state.outdoor
     val today = LocalDate.now()
     Panel(modifier.fillMaxWidth()) {
         Head(stringResource(R.string.wall_outside)) {
-            val age = forecast?.let { state.nowMs - it.fetchedMs }
+            val age = forecast?.let { nowMs - it.fetchedMs }
             Text(
                 if (age != null && age > WeatherRepository.OLD_MS) stringResource(R.string.wall_forecast_old, age / 3_600_000)
                 else stringResource(R.string.wall_forecast_source),
@@ -286,7 +310,8 @@ private fun WeatherPanel(state: WallState, modifier: Modifier) {
             Spacer(Modifier.weight(1f))
             return@Panel
         }
-        val hours = remember(forecast, state.nowMs / Forecast.HOUR_MS) { forecast.nextHours(state.nowMs) }
+        val hour = nowMs / Forecast.HOUR_MS
+        val hours = remember(forecast, hour) { forecast.nextHours(hour * Forecast.HOUR_MS) }
         HourlyChart(hours, stringResource(R.string.wall_now), Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp))
         Spacer(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(c.line))
         val shortDays = stringArrayResource(R.array.wall_weekdays_short)
@@ -514,7 +539,7 @@ private fun dayTime(ms: Long, nowMs: Long): String {
     val zone = ZoneId.systemDefault()
     val at = Instant.ofEpochMilli(ms).atZone(zone)
     val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
-    val time = "%02d:%02d".format(at.hour, at.minute)
+    val time = "${two(at.hour)}:${two(at.minute)}"
     return when (at.toLocalDate()) {
         today -> time
         today.minusDays(1) -> stringResource(R.string.wall_yesterday, time)
@@ -588,7 +613,8 @@ private fun RadioPanel(
     val r by radio.state.collectAsStateWithLifecycle()
     val v by voice.state.collectAsStateWithLifecycle()
     val n by news.state.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { radio.refreshVolume() }
+    // Once per showing: the volume may have been changed with the tablet's buttons.
+    SideEffect(Unit) { radio.refreshVolume() }
     val context = androidx.compose.ui.platform.LocalContext.current
     val askMic = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) voice.listen() else voice.permissionDenied()
@@ -731,10 +757,13 @@ private fun voiceText(v: VoiceState): String? = when (v) {
 @Composable
 private fun AlertsOverlay(modifier: Modifier, alerts: WallAlerts = koinInject()) {
     val list by alerts.alerts.collectAsStateWithLifecycle()
-    LaunchedEffect(list.isNotEmpty()) {
-        while (list.isNotEmpty()) {
-            delay(1_000)
-            alerts.expire()
+    // Runs only while something is shown; restarted when the list goes from empty to not empty.
+    if (list.isNotEmpty()) {
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(1_000)
+                alerts.expire()
+            }
         }
     }
     Column(modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

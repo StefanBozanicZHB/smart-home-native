@@ -46,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,10 +99,12 @@ fun AuthScreen(viewModel: AuthViewModel = koinViewModel(), onAuthenticated: () -
         prompt.authenticate(promptInfo)
     }
 
+    // The collector lives as long as the screen; read the latest callback, not the first one.
+    val currentOnAuthenticated by rememberUpdatedState(onAuthenticated)
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                AuthEffect.NavigateToMqttConnect -> onAuthenticated()
+                AuthEffect.NavigateToMqttConnect -> currentOnAuthenticated()
                 AuthEffect.RequestUnlock -> requestUnlock()
             }
         }
@@ -115,8 +118,9 @@ private fun AuthContent(state: AuthState, onIntent: (AuthIntent) -> Unit) {
     var passwordVisible by remember { mutableStateOf(false) }
     // The field keeps its own text state; the view model gets every change (and is the one that submits).
     val passwordState = rememberTextFieldState(state.password)
+    val currentOnIntent by rememberUpdatedState(onIntent)
     LaunchedEffect(passwordState) {
-        snapshotFlow { passwordState.text.toString() }.collect { onIntent(AuthIntent.PasswordChanged(it)) }
+        snapshotFlow { passwordState.text.toString() }.collect { currentOnIntent(AuthIntent.PasswordChanged(it)) }
     }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(

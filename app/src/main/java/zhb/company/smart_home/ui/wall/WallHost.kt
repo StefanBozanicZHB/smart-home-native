@@ -8,8 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -19,6 +20,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.time.LocalTime
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import org.koin.compose.koinInject
 import zhb.company.smart_home.data.mqtt.SmartHomeRepository
 import zhb.company.smart_home.data.wall.RadioPlayer
@@ -53,22 +55,23 @@ fun WallHost(activity: Activity, darkTheme: Boolean, lastTouchMs: LongState) {
     val voice: VoiceControl = koinInject()
     val news: zhb.company.smart_home.data.wall.NewsReader = koinInject()
     var showApp by rememberSaveable { mutableStateOf(false) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var night by remember { mutableStateOf(false) }
 
+    // Decided outside composition: a touch (every one) or the clock (every 5 s) re-checks whether the
+    // normal screens go back to the wall and whether the screen is in its night look. The host itself
+    // recomposes only when one of the two actually changes.
     LaunchedEffect(Unit) {
-        while (true) {
-            delay(5_000)
-            now = System.currentTimeMillis()
+        snapshotFlow { lastTouchMs.longValue }.collectLatest { touch ->
+            while (true) {
+                val now = System.currentTimeMillis()
+                if (showApp && now - touch > BACK_TO_WALL_MS) showApp = false
+                val hour = LocalTime.now().hour
+                night = !showApp && (hour >= NIGHT_START || hour < NIGHT_END) && now - touch > NIGHT_WAKE_MS
+                delay(5_000)
+            }
         }
     }
-    // Normal screens return to the wall when nobody touches them.
-    if (showApp && now - lastTouchMs.longValue > BACK_TO_WALL_MS) showApp = false
-
-    val hour = LocalTime.now().hour
-    val nightHours = hour >= NIGHT_START || hour < NIGHT_END
-    // Reads [now], so it is checked again every few seconds (night starts, a touch wears off).
-    val night = !showApp && nightHours && now - lastTouchMs.longValue > NIGHT_WAKE_MS
-    LaunchedEffect(night) { reporter.night.value = night }
+    SideEffect(night) { reporter.night.value = night }
 
     DisposableEffect(Unit) {
         val window = activity.window
@@ -91,12 +94,10 @@ fun WallHost(activity: Activity, darkTheme: Boolean, lastTouchMs: LongState) {
             window.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
         }
     }
-    DisposableEffect(night) {
-        val window = activity.window
-        window.attributes = window.attributes.apply {
+    SideEffect(night) {
+        activity.window.attributes = activity.window.attributes.apply {
             screenBrightness = if (night) NIGHT_BRIGHTNESS else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
-        onDispose {}
     }
 
     if (showApp) {

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import zhb.company.smart_home.R
@@ -43,8 +44,8 @@ import zhb.company.smart_home.data.notifications.QuietHours
 /** System settings (opened from the system tab): theme, notifications, quiet hours. Applied right away. */
 @Composable
 fun SystemSettingsDialog(onDismiss: () -> Unit, onSignedOut: () -> Unit = {}, viewModel: SettingsViewModel = koinViewModel()) {
-    val state by viewModel.state.collectAsState()
-    val quiet by viewModel.quietHours.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val quiet by viewModel.quietHours.collectAsStateWithLifecycle()
     var confirmSignOut by remember { mutableStateOf(false) }
 
     if (confirmSignOut) {
@@ -190,9 +191,9 @@ private fun QuietHoursSetting(quiet: QuietHours, onIntent: (SettingsIntent) -> U
 private fun DoorKeySetting(viewModel: SettingsViewModel) {
     val context = LocalContext.current
     if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)) return
-    val paired by viewModel.doorKeyPaired.collectAsState()
-    val pairing by viewModel.doorKeyPairing.collectAsState()
-    val nodeIssue by viewModel.doorKeyNodeIssue.collectAsState()
+    val paired by viewModel.doorKeyPaired.collectAsStateWithLifecycle()
+    val pairing by viewModel.doorKeyPairing.collectAsStateWithLifecycle()
+    val nodeIssue by viewModel.doorKeyNodeIssue.collectAsStateWithLifecycle()
     var nfcOn by remember { mutableStateOf(NfcAdapter.getDefaultAdapter(context)?.isEnabled == true) }
     LifecycleResumeEffect(Unit) {
         nfcOn = NfcAdapter.getDefaultAdapter(context)?.isEnabled == true

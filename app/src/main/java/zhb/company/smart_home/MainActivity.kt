@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -58,7 +59,8 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) pendingNavigation.handle(intent)
         setContent {
             val themeViewModel: ThemeStateHolder = koinViewModel()
-            val darkTheme by themeViewModel.isDarkTheme.collectAsState(initial = false)
+            // DataStore flow (disk): collected only while the activity is started.
+            val darkTheme by themeViewModel.isDarkTheme.collectAsStateWithLifecycle(initialValue = false)
             // The app's own light/dark switch, not the system setting, decides the status bar
             // icon color; otherwise dark icons end up on the dark theme's background.
             DisposableEffect(darkTheme) {
