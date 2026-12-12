@@ -45,8 +45,6 @@ data class WallOutdoor(
     /** Measured by Node 2, "--" when missing. */
     val measured: String,
     val staleSinceMs: Long?,
-    val todayMin: Double?,
-    val todayMax: Double?,
 )
 
 data class WallHeating(
@@ -79,7 +77,7 @@ data class WallFooter(val nodesOnline: Int, val nodesTotal: Int, val connected: 
 
 data class WallState(
     val nowMs: Long = System.currentTimeMillis(),
-    val outdoor: WallOutdoor = WallOutdoor("--", null, null, null),
+    val outdoor: WallOutdoor = WallOutdoor("--", null),
     val forecast: Forecast? = null,
     val rooms: List<WallRoom> = emptyList(),
     val heating: WallHeating? = null,
@@ -139,16 +137,12 @@ class WallViewModel(
         val status = HeatPumpStatus.from(connected, heat.config, heat.live, heat.pump, heat.safeMode)
         val runningSince = (status as? HeatPumpStatus.Running)?.minutes?.let { now - it * 60_000 }
         val lastRunDay = HeatingDay.lastRunDay(x.month, zone)
-        val range = HeatingDay.outdoorRange(x.day, dayStart)
-        val forecastToday = x.forecast?.daysFrom(today, 1)?.firstOrNull()
 
         WallState(
             nowMs = now,
             outdoor = WallOutdoor(
                 measured = Readings.temperature(home.temperatureOutdoor),
                 staleSinceMs = home.staleSince(Reading.OUTDOOR_TEMPERATURE),
-                todayMin = range?.first ?: forecastToday?.min,
-                todayMax = range?.second ?: forecastToday?.max,
             ),
             forecast = x.forecast,
             rooms = rooms(home),

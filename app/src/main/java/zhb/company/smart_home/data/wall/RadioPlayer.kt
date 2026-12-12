@@ -23,9 +23,10 @@ data class RadioStation(val id: String, val name: String, val url: String)
 object RadioStations {
     /**
      * Stream addresses from the radio-browser.info directory and the stations' own servers, each
-     * checked on 2026-11-26 to answer with audio over HTTPS with a chain Android 7 trusts: Naxi,
-     * TDI, Hit FM and Karolina (Sectigo, USERTrust root), Play and Radio S1 (Let's Encrypt, ISRG
-     * Root X1 from network_security_config). All MP3 128 kbps except Radio S1 (AAC+ 64 kbps).
+     * checked to answer with audio over HTTPS with a chain Android 7 trusts: Naxi, TDI and Hit FM
+     * (Sectigo, USERTrust root), Play and Radio S1 (Let's Encrypt, ISRG Root X1 from
+     * network_security_config), Radio Swiss Classic (GoDaddy G2 root). All MP3 128 kbps except
+     * Radio S1 (AAC+ 64 kbps). Swiss Classic: classical music only, no ads, little talk.
      */
     val ALL = listOf(
         RadioStation("naxi", "Naxi", "https://naxi128ssl.streaming.rs:9152/;"),
@@ -33,7 +34,9 @@ object RadioStations {
         RadioStation("radios", "Radio S", "https://stream.radios.rs:9000/;"),
         RadioStation("tdi", "TDI", "https://streaming.tdiradio.com/tdiradio.mp3"),
         RadioStation("hitfm", "Hit FM", "https://streaming.hitfm.rs/hit.mp3"),
-        RadioStation("karolina", "Karolina", "https://streaming.karolina.rs/karolina.mp3"),
+        // This path redirects HTTPS → HTTPS (to a streaming node); the usual /m/rsc_de/mp3_128
+        // redirects to plain HTTP, which the player and the network security config refuse.
+        RadioStation("swissclassic", "Klasika", "https://stream.srg-ssr.ch/srgssr/rsc_de/mp3/128"),
     )
 
     fun byId(id: String?): RadioStation? = ALL.firstOrNull { it.id == id }

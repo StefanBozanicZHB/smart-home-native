@@ -24,6 +24,9 @@ data class Forecast(
     val currentTemperature: Double?,
     val currentKind: WeatherKind?,
     val windKmh: Double?,
+    /** Where the wind comes from, degrees (0 = north); null if not sent. */
+    val windDirection: Double? = null,
+    val windGustsKmh: Double? = null,
     val hours: List<HourForecast>,
     val days: List<DayForecast>,
 ) {
@@ -47,7 +50,7 @@ object OpenMeteo {
     /** Two decimals (about 1 km) are enough for a forecast and do not pinpoint the house. */
     fun url(lat: Double, lon: Double): String =
         "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f".format(java.util.Locale.US, lat, lon) +
-            "&current=temperature_2m,weather_code,wind_speed_10m" +
+            "&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
             "&hourly=temperature_2m,precipitation,weather_code" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum" +
             "&timezone=auto&timeformat=unixtime&forecast_days=6"
@@ -90,6 +93,8 @@ object OpenMeteo {
             currentTemperature = (current?.get("temperature_2m") as? JsonPrimitive)?.doubleOrNull,
             currentKind = (current?.get("weather_code") as? JsonPrimitive)?.intOrNull?.let(::kind),
             windKmh = (current?.get("wind_speed_10m") as? JsonPrimitive)?.doubleOrNull,
+            windDirection = (current?.get("wind_direction_10m") as? JsonPrimitive)?.doubleOrNull,
+            windGustsKmh = (current?.get("wind_gusts_10m") as? JsonPrimitive)?.doubleOrNull,
             hours = hours,
             days = days,
         )

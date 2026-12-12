@@ -35,7 +35,10 @@ object VoiceCommands {
         "radios" to listOf("radio s", "radio es", "radio esa", "radios", "radioes", "radio as"),
         "tdi" to listOf("tdi", "t d i", "te de i", "tedei", "tedeji", "ti di aj", "tdi radio"),
         "hitfm" to listOf("hit fm", "hit", "hitfm", "hit ef em", "hit efem", "hit radio"),
-        "karolina" to listOf("karolina", "karolinu", "karoline", "radio karolina"),
+        "swissclassic" to listOf(
+            "swiss classic", "swiss", "svis", "svis klasik", "svis klasic", "klasika", "klasiku", "klasicnu", "klasicna muzika",
+            "klasicnu muziku", "klasik", "radio swiss",
+        ),
     )
 
     private val PAUSE = listOf("pauza", "pauziraj", "stop", "stani", "zaustavi", "ugasi", "iskljuci", "prekini", "tisina")

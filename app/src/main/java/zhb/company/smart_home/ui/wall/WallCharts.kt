@@ -18,13 +18,18 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.DeviceFontFamilyName
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import zhb.company.smart_home.domain.wall.HourForecast
+import zhb.company.smart_home.domain.wall.MoonPhase
 import zhb.company.smart_home.domain.wall.PumpRun
 import zhb.company.smart_home.domain.wall.WeatherKind
 
@@ -60,7 +65,13 @@ val LocalWallColors = staticCompositionLocalOf { WallColors.Dark }
 
 /** Roboto Condensed, light and regular: the big numbers (system fonts, nothing to download). */
 val CondensedLight = FontFamily(Typeface.create("sans-serif-condensed-light", Typeface.NORMAL))
-val Condensed = FontFamily(Typeface.create("sans-serif-condensed", Typeface.NORMAL))
+val Condensed = FontFamily(
+    // Regular and bold of the system's condensed Roboto, so FontWeight.SemiBold/Bold stay bold.
+    Font(DeviceFontFamilyName("sans-serif-condensed"), FontWeight.Normal),
+    Font(DeviceFontFamilyName("sans-serif-condensed"), FontWeight.Medium),
+    Font(DeviceFontFamilyName("sans-serif-condensed"), FontWeight.SemiBold),
+    Font(DeviceFontFamilyName("sans-serif-condensed"), FontWeight.Bold),
+)
 
 /** Simple weather icons drawn in the wall's colors. */
 @Composable
@@ -135,7 +146,7 @@ fun HourlyChart(hours: List<HourForecast>, nowLabel: String, modifier: Modifier)
     val c = LocalWallColors.current
     val measurer = rememberTextMeasurer()
     val valueStyle = remember(c) { TextStyle(color = c.fg, fontSize = 13.sp, fontFamily = Condensed) }
-    val axisStyle = remember(c) { TextStyle(color = c.muted, fontSize = 11.sp) }
+    val axisStyle = remember(c) { TextStyle(color = c.muted, fontSize = 11.sp, fontFamily = Condensed) }
     Spacer(
         modifier.drawWithCache {
             val n = hours.size
@@ -207,3 +218,82 @@ fun RunStrip(runs: List<PumpRun>, dayStartMs: Long, nowMs: Long, modifier: Modif
 }
 
 private fun Int.dp2px(density: Float) = this * density
+
+/** An arrow showing where the wind blows to; [fromDegrees] is where it comes from (0 = north). */
+@Composable
+fun WindArrow(fromDegrees: Double, color: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.minDimension
+        rotate(((fromDegrees + 180) % 360).toFloat()) {
+            val cx = size.width / 2
+            val top = (size.height - w) / 2 + w * 0.08f
+            val bottom = top + w * 0.84f
+            drawLine(color, Offset(cx, bottom), Offset(cx, top + w * 0.2f), w * 0.11f, StrokeCap.Round)
+            val head = Path().apply {
+                moveTo(cx, top)
+                lineTo(cx + w * 0.26f, top + w * 0.34f)
+                lineTo(cx - w * 0.26f, top + w * 0.34f)
+                close()
+            }
+            drawPath(head, color)
+        }
+    }
+}
+
+/** The Moon as it looks now: the lit part on the right while waxing, on the left while waning. */
+@Composable
+fun MoonIcon(phase: MoonPhase, modifier: Modifier) {
+    val c = LocalWallColors.current
+    Canvas(modifier) {
+        val r = size.minDimension / 2
+        val center = Offset(size.width / 2, size.height / 2)
+        val lit = c.fg
+        val dark = c.line
+        drawCircle(dark, r, center)
+        // Half disc on the lit side, then the terminator as an ellipse: dark for a crescent, lit for a gibbous moon.
+        drawArc(lit, startAngle = if (phase.waxing) -90f else 90f, sweepAngle = 180f, useCenter = true, topLeft = Offset(center.x - r, center.y - r), size = Size(2 * r, 2 * r))
+        val rx = r * kotlin.math.abs(kotlin.math.cos(2 * Math.PI * phase.fraction)).toFloat()
+        drawOval(if (phase.illumination < 0.5) dark else lit, topLeft = Offset(center.x - rx, center.y - r), size = Size(2 * rx, 2 * r))
+    }
+}
+
+/**
+ * The sun's path today: the horizon, an arc from sunrise (left) to sunset (right), the part already
+ * travelled in the sun's colour, and the sun itself where it is now. At night only the empty path.
+ */
+@Composable
+fun SunArc(riseMs: Long, setMs: Long, nowMs: Long, modifier: Modifier) {
+    val c = LocalWallColors.current
+    Spacer(
+        modifier.drawWithCache {
+            val padX = 10 * density
+            val horizonY = size.height - 4 * density
+            val left = padX
+            val right = size.width - padX
+            val top = 8 * density
+            val oval = androidx.compose.ui.geometry.Rect(left, top, right, horizonY + (horizonY - top))
+            val t = ((nowMs - riseMs).toFloat() / (setMs - riseMs)).coerceIn(0f, 1f)
+            val day = nowMs in riseMs..setMs
+            // Angle along the upper half of the oval: 180° at sunrise (left) to 360° at sunset (right).
+            val angle = 180f + 180f * t
+            val rad = Math.toRadians(angle.toDouble())
+            val sun = Offset(
+                (oval.center.x + oval.width / 2 * kotlin.math.cos(rad)).toFloat(),
+                (oval.center.y + oval.height / 2 * kotlin.math.sin(rad)).toFloat(),
+            )
+            val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4 * density, 5 * density))
+            onDrawBehind {
+                drawLine(c.line, Offset(0f, horizonY), Offset(size.width, horizonY), 1.5f * density)
+                drawArc(c.muted.copy(alpha = 0.6f), 180f, 180f, false, oval.topLeft, oval.size, style = Stroke(1.5f * density, pathEffect = dash))
+                if (day) {
+                    drawArc(c.accent, 180f, 180f * t, false, oval.topLeft, oval.size, style = Stroke(2.5f * density, cap = StrokeCap.Round))
+                    drawCircle(c.accent.copy(alpha = 0.18f), 16 * density, sun)
+                    drawCircle(c.accent.copy(alpha = 0.30f), 11 * density, sun)
+                    drawCircle(c.accent, 7 * density, sun)
+                }
+                drawCircle(c.accent, 3 * density, Offset(left, horizonY))
+                drawCircle(c.warm, 3 * density, Offset(right, horizonY))
+            }
+        },
+    )
+}

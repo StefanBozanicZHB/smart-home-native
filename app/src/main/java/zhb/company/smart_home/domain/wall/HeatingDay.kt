@@ -61,14 +61,6 @@ object HeatingDay {
         return lastRunDay == null || lastRunDay.isBefore(today.minusDays(quietDays))
     }
 
-    /** Outdoor minimum and maximum today, from the day history (point averages). */
-    fun outdoorRange(day: HistoryDoc?, dayStartMs: Long): Pair<Double, Double>? {
-        val values = day?.get(HistorySeriesNames.OUTDOOR_T)?.avg ?: return null
-        val today = day.times.indices.filter { day.times[it] >= dayStartMs }.mapNotNull { values.getOrNull(it) }
-        if (today.isEmpty()) return null
-        return today.min().toDouble() to today.max().toDouble()
-    }
-
     private fun merge(runs: List<PumpRun>): List<PumpRun> {
         val sorted = runs.sortedBy { it.startMs }
         val out = mutableListOf<PumpRun>()

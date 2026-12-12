@@ -657,9 +657,7 @@
         <item>novembar</item>
         <item>decembar</item>
     </string-array>
-    <string name="wall_sun">Sunce</string>
-    <string name="wall_sunrise_label">izlazak</string>
-    <string name="wall_sunset_label">zalazak</string>
+    <string name="wall_sun">Sunce i mesec</string>
     <string name="wall_sun_rises_in">izlazi za %1$s</string>
     <string name="wall_sun_sets_in">zalazi za %1$s</string>
     <string name="wall_sun_rises_tomorrow">izlazi sutra u %1$s</string>
@@ -671,6 +669,16 @@
     <string name="wall_sprinklers_paused">pauzirano</string>
     <string name="wall_sprinklers_today">danas u %1$s</string>
     <string name="wall_sprinklers_tomorrow">sutra u %1$s</string>
+    <string-array name="wall_moon_phases">
+        <item>mlad mesec</item>
+        <item>rastući srp</item>
+        <item>prva četvrt</item>
+        <item>rastući mesec</item>
+        <item>pun mesec</item>
+        <item>opadajući mesec</item>
+        <item>poslednja četvrt</item>
+        <item>opadajući srp</item>
+    </string-array>
     <string name="wall_day_length">dan traje %1$d h %2$d min</string>
     <string name="wall_outside">Napolju · dvorište</string>
     <string name="wall_forecast_source">prognoza: Open-Meteo.com</string>
@@ -678,8 +686,19 @@
     <string name="wall_forecast_none">Prognoza još nije stigla.</string>
     <string name="wall_measured">izmereno</string>
     <string name="wall_measured_stale">izmereno u %1$s</string>
-    <string name="wall_today_range">danas %1$s° / %2$s°</string>
-    <string name="wall_wind">vetar %1$d km/h</string>
+    <string name="wall_wind_label">vetar</string>
+    <string name="wall_wind_gusts">udari do %1$d km/h</string>
+    <!-- Compass names for the wind arrow (screen readers), from north clockwise. -->
+    <string-array name="wall_wind_directions">
+        <item>S</item>
+        <item>SI</item>
+        <item>I</item>
+        <item>JI</item>
+        <item>J</item>
+        <item>JZ</item>
+        <item>Z</item>
+        <item>SZ</item>
+    </string-array>
     <string name="wall_now">sada</string>
     <string name="wall_today">Danas</string>
     <string name="wall_rain_mm">%1$d mm</string>
@@ -692,7 +711,6 @@
     <string name="wall_weather_showers">Pljuskovi</string>
     <string name="wall_weather_snow">Sneg</string>
     <string name="wall_weather_thunder">Grmljavina</string>
-    <string name="wall_rooms">Sobe</string>
     <string name="wall_room_upper">Boravak, sprat</string>
     <string name="wall_room_ground">Boravak, prizemlje</string>
     <string name="wall_stale_since">nije osveženo od %1$s</string>
@@ -730,7 +748,7 @@
     <string name="wall_voice_unavailable">Prepoznavanje govora nije dostupno.</string>
     <string name="radio_voice_name">Radio glasom</string>
     <string name="radio_voice_description">Glasovna komanda za radio na zidnom tabletu</string>
-    <string name="radio_voice_prompt">Radio na tabletu: npr. „pusti Naxi“, „pusti Karolinu“, „tiše“, „pauza“</string>
+    <string name="radio_voice_prompt">Radio na tabletu: npr. „pusti Naxi“, „pusti klasiku“, „tiše“, „pauza“</string>
     <string name="radio_voice_not_understood">Nisam razumeo: „%1$s“</string>
     <string name="radio_voice_done">Tablet: „%1$s“ ✓</string>
     <string name="radio_voice_rejected">Tablet nije prihvatio komandu.</string>

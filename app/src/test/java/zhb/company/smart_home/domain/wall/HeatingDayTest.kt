@@ -66,10 +66,4 @@ class HeatingDayTest {
         assertFalse(HeatingDay.outOfSeason(true, running = false, lastRunDay = null, monthKnown = false, today = today))
         assertFalse(HeatingDay.outOfSeason(true, running = true, lastRunDay = null, monthKnown = true, today = today))
     }
-
-    @Test
-    fun `outdoor range uses today's points only`() {
-        val doc = day(-20 * min, listOf(0f, 0f, 0f, 0f), outdoor = listOf(-5f, -4f, 2f, 7.5f))
-        assertEquals(2.0 to 7.5, HeatingDay.outdoorRange(doc, dayStartMs = 0))
-    }
 }

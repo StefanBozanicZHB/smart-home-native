@@ -48,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
@@ -61,11 +63,13 @@ import zhb.company.smart_home.data.wall.RadioPlayer
 import zhb.company.smart_home.data.wall.VoiceControl
 import zhb.company.smart_home.data.wall.VoiceState
 import zhb.company.smart_home.data.wall.RadioStations
+import kotlin.math.roundToInt
 import zhb.company.smart_home.R
 import zhb.company.smart_home.data.wall.WallProblem
 import zhb.company.smart_home.data.wall.WeatherRepository
 import zhb.company.smart_home.domain.heating.HeatPumpStatus
 import zhb.company.smart_home.domain.wall.Forecast
+import zhb.company.smart_home.domain.wall.MoonPhase
 import zhb.company.smart_home.domain.wall.SunTimes
 import zhb.company.smart_home.domain.wall.WeatherKind
 import zhb.company.smart_home.ui.format.NO_VALUE
@@ -79,7 +83,11 @@ import zhb.company.smart_home.ui.format.Readings
 fun WallScreen(darkTheme: Boolean, night: Boolean, onOpenApp: () -> Unit, viewModel: WallViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = if (darkTheme) WallColors.Dark else WallColors.Light
-    CompositionLocalProvider(LocalWallColors provides colors) {
+    // Roboto Condensed for every text on the wall (the system font, nothing to bundle); latin script.
+    CompositionLocalProvider(
+        LocalWallColors provides colors,
+        androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontFamily = Condensed)),
+    ) {
         Box(Modifier.fillMaxSize().background(colors.bg)) {
             Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -93,8 +101,8 @@ fun WallScreen(darkTheme: Boolean, night: Boolean, onOpenApp: () -> Unit, viewMo
                     if (heating != null && !heating.outOfSeason) HeatingPanel(heating, state.nowMs)
                     else YardPanel(state.yard, Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SunPanel(Modifier.weight(1f).fillMaxHeight())
                         RadioPanel(Modifier.weight(1f).fillMaxHeight())
+                        SunPanel(Modifier.weight(1f).fillMaxHeight())
                     }
                     Footer(state, onOpenApp)
                 }
@@ -253,11 +261,10 @@ private fun WeatherPanel(state: WallState, modifier: Modifier) {
                 val parts = buildList {
                     if (outdoor.staleSinceMs != null) add(stringResource(R.string.wall_measured_stale, hm(outdoor.staleSinceMs)))
                     else if (measured) add(stringResource(R.string.wall_measured))
-                    if (outdoor.todayMin != null && outdoor.todayMax != null) add(stringResource(R.string.wall_today_range, comma(outdoor.todayMin), comma(outdoor.todayMax)))
-                    forecast?.windKmh?.let { add(stringResource(R.string.wall_wind, Math.round(it))) }
                 }
                 Text(parts.joinToString(" · "), color = c.muted, fontSize = 12.sp, maxLines = 2)
             }
+            forecast?.windKmh?.let { WindBlock(it, forecast.windDirection, forecast.windGustsKmh) }
         }
         if (forecast == null) {
             Spacer(Modifier.weight(1f))
@@ -291,6 +298,33 @@ private fun WeatherPanel(state: WallState, modifier: Modifier) {
     }
 }
 
+/** Wind on its own, large enough to read across the room: speed, where it comes from, gusts. */
+@Composable
+private fun WindBlock(kmh: Double, direction: Double?, gusts: Double?) {
+    val c = LocalWallColors.current
+    val directions = stringArrayResource(R.array.wall_wind_directions)
+    Column(horizontalAlignment = Alignment.End) {
+        Text(stringResource(R.string.wall_wind_label), color = c.muted, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Big("${Math.round(kmh)}", 30.sp, color = if (kmh >= WIND_STRONG_KMH) c.accent else c.fg, unit = " km/h")
+            direction?.let {
+                // An arrow where the wind blows to; the compass name for screen readers.
+                WindArrow(
+                    it, c.fg,
+                    Modifier.padding(start = 6.dp, bottom = 4.dp).size(22.dp)
+                        .semantics { contentDescription = directions[((it / 45.0).roundToInt() % 8 + 8) % 8] },
+                )
+            }
+        }
+        gusts?.takeIf { it >= kmh + 5 }?.let {
+            Text(stringResource(R.string.wall_wind_gusts, Math.round(it)), color = if (it >= WIND_STRONG_KMH) c.accent else c.muted, fontSize = 12.sp)
+        }
+    }
+}
+
+/** From about 40 km/h the wind is worth noticing (moves branches, garden furniture). */
+private const val WIND_STRONG_KMH = 40.0
+
 @Composable
 private fun weatherText(kind: WeatherKind): String = stringResource(
     when (kind) {
@@ -311,18 +345,18 @@ private fun weatherText(kind: WeatherKind): String = stringResource(
 @Composable
 private fun RoomsPanel(rooms: List<WallRoom>) {
     val c = LocalWallColors.current
-    Panel(Modifier.fillMaxWidth()) {
-        Head(stringResource(R.string.wall_rooms))
+    // No "Sobe" title: the room names say it, and the space goes to the panels below.
+    Panel(Modifier.fillMaxWidth(), padding = 12) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             rooms.forEach { room ->
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(room.name), color = c.fg, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Label(stringResource(room.name))
                     val stale = room.staleSinceMs != null
                     val valueColor = if (stale) c.muted else c.fg
-                    // Temperature and humidity equally large: in winter the heating dries the air.
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    // Humidity large too (in winter the heating dries the air), a step below the temperature.
+                    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         Big(comma(room.temperature), 40.sp, color = valueColor, unit = "°")
-                        Big(room.humidity, 40.sp, color = valueColor, unit = " %")
+                        Big(room.humidity, 28.sp, color = valueColor, unit = " %")
                     }
                     val comfort = humidityComfort(room.humidity)
                     Text(
@@ -367,34 +401,43 @@ private fun SunPanel(modifier: Modifier) {
     val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     val sun = remember(date) { SunTimes.of(date, zone) }
     val tomorrow = remember(date) { SunTimes.of(date.plusDays(1), zone) }
-    Panel(modifier) {
-        Head(stringResource(R.string.wall_sun))
-        if (sun == null) return@Panel
-        Row(Modifier.fillMaxWidth()) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.wall_sunrise_label), color = c.muted, fontSize = 12.sp)
-                Big(hm(sun.sunrise), 34.sp, color = c.accent)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.wall_sunset_label), color = c.muted, fontSize = 12.sp)
-                Big(hm(sun.sunset), 34.sp, color = c.warm)
-            }
+    val moon = remember(now / 3_600_000) { MoonPhase.at(now) }
+    val phases = stringArrayResource(R.array.wall_moon_phases)
+    Panel(modifier, padding = 12) {
+        Head(stringResource(R.string.wall_sun)) {
+            MoonIcon(moon, Modifier.size(16.dp))
+            Text(
+                " " + phases[moon.name.ordinal] + " · " + Math.round(moon.illumination * 100) + " %",
+                color = c.muted, fontSize = 12.sp, maxLines = 1,
+            )
         }
-        Spacer(Modifier.weight(1f))
-        val len = sun.dayLength.toMinutes()
-        Text(stringResource(R.string.wall_day_length, len / 60, len % 60), color = c.muted, fontSize = 13.sp)
+        if (sun == null) return@Panel
         val rise = sun.sunrise.toInstant().toEpochMilli()
         val set = sun.sunset.toInstant().toEpochMilli()
+        SunArc(rise, set, now, Modifier.fillMaxWidth().weight(1f))
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
+            Big(hm(sun.sunrise), 24.sp, color = c.accent)
+            Text(
+                when {
+                    now < rise -> stringResource(R.string.wall_sun_rises_in, untilText(rise - now))
+                    now < set -> stringResource(R.string.wall_sun_sets_in, untilText(set - now))
+                    tomorrow != null -> stringResource(R.string.wall_sun_rises_tomorrow, hm(tomorrow.sunrise))
+                    else -> ""
+                },
+                color = c.fg,
+                fontSize = 13.sp,
+                maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.weight(1f).padding(bottom = 3.dp),
+            )
+            Big(hm(sun.sunset), 24.sp, color = c.warm)
+        }
+        val len = sun.dayLength.toMinutes()
         Text(
-            when {
-                now < rise -> stringResource(R.string.wall_sun_rises_in, untilText(rise - now))
-                now < set -> stringResource(R.string.wall_sun_sets_in, untilText(set - now))
-                tomorrow != null -> stringResource(R.string.wall_sun_rises_tomorrow, hm(tomorrow.sunrise))
-                else -> ""
-            },
-            color = c.fg,
-            fontSize = 14.sp,
-            maxLines = 1,
+            stringResource(R.string.wall_day_length, len / 60, len % 60),
+            color = c.muted, fontSize = 12.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -633,7 +676,7 @@ private fun Footer(state: WallState, onOpenApp: () -> Unit) {
     val f = state.footer
     Panel(Modifier.fillMaxWidth(), padding = 4) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).padding(start = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 val problem = state.problem
                 if (problem != null) {
                     Dot(c.accent)
