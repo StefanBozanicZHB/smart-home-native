@@ -31,6 +31,7 @@ import zhb.company.smart_home.data.wall.RadioPlayer
 import zhb.company.smart_home.data.wall.RadioRemote
 import zhb.company.smart_home.data.wall.NewsReader
 import zhb.company.smart_home.data.wall.VoiceControl
+import zhb.company.smart_home.data.wall.WallAlerts
 import zhb.company.smart_home.data.wall.WallActions
 import zhb.company.smart_home.data.wall.TabletReporter
 import zhb.company.smart_home.data.wall.WallMode
@@ -78,6 +79,8 @@ val mqttModule = module {
     // Wall display (tablet on the wall).
     single { WeatherRepository(httpClient = get(), cacheFile = File(androidContext().filesDir, "forecast.json")) }
     single { RadioPlayer(androidContext()) }
+    // Pop-ups on the wall; listens from the start so no live event is missed.
+    single(createdAtStart = true) { WallAlerts(mqtt = get(), scope = get(named(APP_SCOPE))) }
     single { NewsReader(androidContext(), httpClient = get(), radio = get(), scope = get(named(APP_SCOPE))) }
     single { WallActions(radio = get(), news = get()) }
     single { VoiceControl(androidContext(), radio = get(), actions = get()) }

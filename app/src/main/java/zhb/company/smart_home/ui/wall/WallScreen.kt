@@ -21,6 +21,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Newspaper
+import androidx.compose.material.icons.outlined.MeetingRoom
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
@@ -34,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,6 +69,9 @@ import zhb.company.smart_home.data.wall.RadioPlayer
 import zhb.company.smart_home.data.wall.NewsReader
 import zhb.company.smart_home.data.wall.NewsState
 import zhb.company.smart_home.data.wall.VoiceControl
+import zhb.company.smart_home.data.wall.WallAlert
+import zhb.company.smart_home.data.wall.WallAlerts
+import zhb.company.smart_home.domain.door.AccessMethod
 import zhb.company.smart_home.data.wall.WallActions
 import zhb.company.smart_home.domain.wall.VoiceCommand
 import zhb.company.smart_home.data.wall.VoiceState
@@ -114,6 +122,7 @@ fun WallScreen(darkTheme: Boolean, night: Boolean, onOpenApp: () -> Unit, viewMo
             }
             // Night: everything a little darker on top of the low window brightness.
             if (night) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+            AlertsOverlay(Modifier.align(Alignment.TopCenter).padding(top = 16.dp))
         }
     }
 }
@@ -714,6 +723,72 @@ private fun voiceText(v: VoiceState): String? = when (v) {
             VoiceState.Reason.BUSY, VoiceState.Reason.UNAVAILABLE -> R.string.wall_voice_unavailable
         },
     )
+}
+
+// ---------------------------------------------------------------- pop-up alerts
+
+/** Short messages at the top of the wall (door, heating safe mode, nodes); a tap closes one. */
+@Composable
+private fun AlertsOverlay(modifier: Modifier, alerts: WallAlerts = koinInject()) {
+    val list by alerts.alerts.collectAsStateWithLifecycle()
+    LaunchedEffect(list.isNotEmpty()) {
+        while (list.isNotEmpty()) {
+            delay(1_000)
+            alerts.expire()
+        }
+    }
+    Column(modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        list.forEach { a -> key(a.id) { AlertCard(a) { alerts.dismiss(a.id) } } }
+    }
+}
+
+@Composable
+private fun AlertCard(a: WallAlert, onDismiss: () -> Unit) {
+    val c = LocalWallColors.current
+    val (color, icon) = when (a) {
+        is WallAlert.DoorOpened -> c.ok to Icons.Outlined.MeetingRoom
+        is WallAlert.DoorDenied -> c.accent to Icons.Outlined.MeetingRoom
+        is WallAlert.HeatingSafeMode -> c.warm to Icons.Outlined.LocalFireDepartment
+        is WallAlert.NodeOffline -> c.accent to Icons.Outlined.WifiOff
+        is WallAlert.NodeBack -> c.ok to Icons.Outlined.Wifi
+    }
+    val title = when (a) {
+        is WallAlert.DoorOpened -> stringResource(R.string.wall_alert_door_opened)
+        is WallAlert.DoorDenied -> stringResource(if (a.method == AccessMethod.PHONE) R.string.wall_alert_door_denied_phone else R.string.wall_alert_door_denied)
+        is WallAlert.HeatingSafeMode -> stringResource(R.string.wall_alert_safe_mode)
+        is WallAlert.NodeOffline -> stringResource(R.string.wall_alert_node_offline, a.label)
+        is WallAlert.NodeBack -> stringResource(R.string.wall_alert_node_back, a.label)
+    }
+    val detail = when (a) {
+        is WallAlert.DoorOpened -> when (a.method) {
+            AccessMethod.BUTTON -> stringResource(R.string.wall_access_button)
+            AccessMethod.APP -> stringResource(R.string.wall_access_app)
+            AccessMethod.TAG -> a.name?.let { stringResource(R.string.wall_access_card, it) } ?: stringResource(R.string.wall_access_card_unnamed)
+            AccessMethod.PHONE -> a.name?.let { stringResource(R.string.wall_access_phone, it) } ?: stringResource(R.string.wall_access_phone_unnamed)
+            null -> null
+        }
+        is WallAlert.DoorDenied -> stringResource(R.string.wall_alert_door_denied_detail)
+        is WallAlert.HeatingSafeMode -> zhb.company.smart_home.ui.heating.safeModeText(a.reason)
+        is WallAlert.NodeOffline -> stringResource(R.string.wall_alert_node_offline_detail)
+        is WallAlert.NodeBack -> null
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.panel)
+            .border(2.dp, color, RoundedCornerShape(14.dp))
+            .clickable(onClick = onDismiss)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(30.dp))
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(title, color = c.fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detail != null) Text(detail, color = c.muted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Text(hm(a.atMs), color = c.muted, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp))
+    }
 }
 
 // ---------------------------------------------------------------- bottom strip
