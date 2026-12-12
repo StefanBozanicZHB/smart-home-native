@@ -10,7 +10,6 @@ object NodeLabels {
         "node5" to "Grejanje",
         "node6" to "Bazen",
         "node8" to "Dnevni boravak (sprat)",
-        "node11" to "Spavaća soba (prizemlje)",
     )
 
     fun of(nodeId: String): String = LABELS[nodeId] ?: nodeId

@@ -363,8 +363,6 @@ class SmartHomeRepository(
             MqttTopics.NODE6_TEMPERATURE -> state.copy(temperaturePool = formatTemperature(payload)).arrived(Reading.POOL_TEMPERATURE)
             MqttTopics.NODE8_TEMPERATURE -> state.copy(temperatureLivingRoomUp = formatTemperature(payload)).arrived(Reading.UPPER_TEMPERATURE)
             MqttTopics.NODE8_HUMIDITY -> state.copy(humidityLivingRoomUp = payload).arrived(Reading.UPPER_HUMIDITY)
-            MqttTopics.NODE11_TEMPERATURE -> state.copy(temperatureBedroomDown = formatTemperature(payload)).arrived(Reading.BEDROOM_TEMPERATURE)
-            MqttTopics.NODE11_HUMIDITY -> state.copy(humidityBedroomDown = payload).arrived(Reading.BEDROOM_HUMIDITY)
 
             else -> state
         }.withStale(clock())

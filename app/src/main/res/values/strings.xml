@@ -557,7 +557,6 @@
     <string name="history_pump_legend_hours">sati rada po danu</string>
     <string name="history_pump_total">Ukupno: %1$s</string>
     <string name="history_outdoor">Napolju</string>
-    <string name="history_bedroom_ground">Spavaća soba</string>
     <string name="history_outdoor_value">napolju %1$s</string>
     <string name="history_climate_title">Temperatura i vlažnost</string>
     <string name="history_room_target_title">Soba i cilj: %1$s</string>
@@ -684,7 +683,6 @@
     <string name="wall_rooms">Sobe</string>
     <string name="wall_room_upper">Boravak, sprat</string>
     <string name="wall_room_ground">Boravak, prizemlje</string>
-    <string name="wall_room_bedroom">Spavaća, prizemlje</string>
     <string name="wall_here">ovde</string>
     <string name="wall_humidity">vlažnost %1$s %%</string>
     <string name="wall_stale_since">nije osveženo od %1$s</string>

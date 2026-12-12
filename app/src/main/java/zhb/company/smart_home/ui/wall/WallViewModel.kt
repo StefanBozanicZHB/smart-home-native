@@ -184,10 +184,6 @@ class WallViewModel(
     private fun rooms(home: SmartHomeState): List<WallRoom> = buildList {
         add(WallRoom(R_UPPER, Readings.temperature(home.temperatureLivingRoomUp), Readings.percent(home.humidityLivingRoomUp), home.staleSince(Reading.UPPER_TEMPERATURE), here = true))
         add(WallRoom(R_GROUND, Readings.temperature(home.temperatureLivingRoomDown), Readings.percent(home.humidityLivingRoomDown), home.staleSince(Reading.GROUND_TEMPERATURE)))
-        // Shown once Node 11 has reported (it is not installed yet).
-        if (Reading.BEDROOM_TEMPERATURE in home.readingAt) {
-            add(WallRoom(R_BEDROOM, Readings.temperature(home.temperatureBedroomDown), Readings.percent(home.humidityBedroomDown), home.staleSince(Reading.BEDROOM_TEMPERATURE)))
-        }
     }
 
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
@@ -203,6 +199,5 @@ class WallViewModel(
     private companion object {
         val R_UPPER = zhb.company.smart_home.R.string.wall_room_upper
         val R_GROUND = zhb.company.smart_home.R.string.wall_room_ground
-        val R_BEDROOM = zhb.company.smart_home.R.string.wall_room_bedroom
     }
 }
