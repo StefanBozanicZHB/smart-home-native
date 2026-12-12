@@ -398,13 +398,13 @@
     <string name="settings_close">Zatvori</string>
     <string name="door_key_service">Ključ za ulazna vrata</string>
     <string name="settings_door_key">Telefon kao ključ</string>
-    <string name="settings_door_key_hint">Otključaj ulazna vrata prinošenjem otključanog telefona čitaču, kao karticom.</string>
+    <string name="settings_door_key_hint">Otključaj ulazna vrata prinošenjem telefona čitaču, kao karticom. Dovoljno je da ekran bude upaljen, i na zaključanom telefonu.</string>
     <string name="settings_door_key_paired">Ovaj telefon otvara ulazna vrata.</string>
     <string name="settings_door_key_not_paired">Ovaj telefon još nije uparen sa vratima.</string>
     <string name="settings_door_key_name">Ime u evidenciji ulazaka</string>
     <string name="settings_door_key_pair">Upari telefon</string>
     <string name="settings_door_key_pair_again">Upari ponovo</string>
-    <string name="settings_door_key_waiting">Prinesi otključan telefon čitaču na vratima u naredna 2 minuta.</string>
+    <string name="settings_door_key_waiting">Prinesi telefon (upaljen ekran) čitaču na vratima u naredna 2 minuta.</string>
     <string name="settings_door_key_node_failed">Vrata nisu primila komandu (%1$s). Na vratima drži dugme unutra 5 s, pa prinesi telefon.</string>
     <string name="settings_door_key_done">Telefon je uparen.</string>
     <string name="settings_door_key_cancel">Otkaži</string>

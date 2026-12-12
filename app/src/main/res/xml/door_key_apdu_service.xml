@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Front door key (Node 3): the reader selects this AID, see domain/door/DoorKeyProtocol.kt.
-     requireDeviceUnlock: a locked phone does not answer, so a lost phone does not open the door. -->
+     requireDeviceUnlock false (chosen 2026-12-12): the phone also opens from the lock screen, with the
+     screen on (Android keeps NFC off while the screen is off). Trade-off: whoever holds the phone can
+     open the door; remove a lost phone on Node 3 (node3/phones/remove). -->
 <host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/door_key_service"
-    android:requireDeviceUnlock="true">
+    android:requireDeviceUnlock="false">
     <aid-group
         android:category="other"
         android:description="@string/door_key_service">
