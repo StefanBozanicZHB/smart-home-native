@@ -680,8 +680,7 @@
         <item>opadajući srp</item>
     </string-array>
     <string name="wall_day_length">dan traje %1$d h %2$d min</string>
-    <string name="wall_outside">Napolju · dvorište</string>
-    <string name="wall_forecast_source">prognoza: Open-Meteo.com</string>
+    <string name="wall_forecast_source">Open-Meteo.com</string>
     <string name="wall_forecast_old">prognoza stara %1$d h</string>
     <string name="wall_forecast_none">Prognoza još nije stigla.</string>
     <string name="wall_measured">izmereno</string>
@@ -699,6 +698,34 @@
         <item>Z</item>
         <item>SZ</item>
     </string-array>
+    <string name="wall_air">Vazduh</string>
+    <!-- European Air Quality Index bands, in order (EEA). -->
+    <string-array name="wall_air_levels">
+        <item>dobar</item>
+        <item>prihvatljiv</item>
+        <item>umeren</item>
+        <item>loš</item>
+        <item>vrlo loš</item>
+        <item>izuzetno loš</item>
+    </string-array>
+    <!-- In the order of the Activity enum. -->
+    <string-array name="wall_activities">
+        <item>Šetnja</item>
+        <item>Trčanje</item>
+        <item>Bicikl</item>
+    </string-array>
+    <!-- Why an activity is not green, in the order of the Hindrance enum. -->
+    <string-array name="wall_activity_reasons">
+        <item>vazduh</item>
+        <item>hladno</item>
+        <item>vruće</item>
+        <item>vetar</item>
+        <item>kiša</item>
+        <item>sneg</item>
+        <item>mrak</item>
+        <item>UV</item>
+    </string-array>
+    <string name="wall_activity_ok">može</string>
     <string name="wall_now">sada</string>
     <string name="wall_today">Danas</string>
     <string name="wall_rain_mm">%1$d mm</string>

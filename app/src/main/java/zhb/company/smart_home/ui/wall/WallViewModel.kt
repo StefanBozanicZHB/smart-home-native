@@ -34,7 +34,13 @@ import zhb.company.smart_home.domain.heating.HeatPumpStatus
 import zhb.company.smart_home.domain.model.Reading
 import zhb.company.smart_home.domain.model.SmartHomeState
 import zhb.company.smart_home.domain.garden.NextStart
+import zhb.company.smart_home.domain.wall.ActivityAdvice
+import zhb.company.smart_home.domain.wall.ActivityAdvisor
+import zhb.company.smart_home.domain.wall.AirQuality
 import zhb.company.smart_home.domain.wall.Forecast
+import zhb.company.smart_home.domain.wall.OutdoorNow
+import zhb.company.smart_home.domain.wall.SunTimes
+import zhb.company.smart_home.domain.wall.WeatherKind
 import zhb.company.smart_home.domain.wall.HeatingDay
 import zhb.company.smart_home.domain.wall.HeatingToday
 import zhb.company.smart_home.ui.format.Readings
@@ -86,6 +92,9 @@ data class WallState(
     val yard: WallYard? = null,
     val footer: WallFooter = WallFooter(0, NodeLabels.ACTIVE.size, false, null),
     val problem: WallProblem? = null,
+    val air: AirQuality? = null,
+    /** Walk, run, bike: green, yellow or red now, with the main reason. */
+    val activities: List<ActivityAdvice> = emptyList(),
 )
 
 /** Everything on the wall screen, refreshed by the house state and once a minute. */
@@ -125,8 +134,11 @@ class WallViewModel(
 
     private val house = combine(mqtt.state, mqtt.connectionState, node5.snapshot, minute) { s, c, h, now -> Quad(s, c, h, now) }
     private val yard = combine(node1.snapshot, node2.state) { n1, n2 -> n1 to n2 }
-    private val extras = combine(weather.forecast, reporter.battery, wallMode.problem, day, combine(month, monthLoaded) { m, l -> m to l }) { f, b, p, d, m ->
-        Extras(f, b, p, d, m.first, m.second)
+    private val extras = combine(
+        combine(weather.forecast, weather.air) { f, a -> f to a },
+        reporter.battery, wallMode.problem, day, combine(month, monthLoaded) { m, l -> m to l },
+    ) { fa, b, p, d, m ->
+        Extras(fa.first, b, p, d, m.first, m.second, fa.second)
     }
 
     val state: StateFlow<WallState> = combine(house, yard, extras) { (home, conn, heat, now), (n1, n2), x ->
@@ -181,6 +193,8 @@ class WallViewModel(
                 battery = x.battery,
             ),
             problem = x.problem,
+            air = x.air,
+            activities = activities(home, x.forecast, x.air, now),
         )
     }
         // Built off the main thread: every house update (MQTT) recomputes it, and the tablet is slow.
@@ -193,6 +207,28 @@ class WallViewModel(
     )
 
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+    /** The inputs of [ActivityAdvisor]: the measured temperature when there is one, the rest from the forecast. */
+    private fun activities(home: SmartHomeState, forecast: Forecast?, air: AirQuality?, now: Long): List<ActivityAdvice> {
+        if (forecast == null && air == null) return emptyList()
+        val hours = forecast?.nextHours(now, 3).orEmpty()
+        val zone = ZoneId.systemDefault()
+        val sun = SunTimes.of(LocalDate.now(zone), zone)
+        val daylight = sun == null || now in sun.sunrise.toInstant().toEpochMilli()..sun.sunset.toInstant().toEpochMilli()
+        return ActivityAdvisor.advise(
+            OutdoorNow(
+                temperature = home.temperatureOutdoor.toDoubleOrNull() ?: forecast?.currentTemperature,
+                windKmh = forecast?.windKmh,
+                gustsKmh = forecast?.windGustsKmh,
+                rainNowMm = hours.firstOrNull()?.precipitationMm,
+                rainNext2hMm = hours.drop(1).takeIf { it.isNotEmpty() }?.sumOf { it.precipitationMm },
+                snow = forecast?.currentKind == WeatherKind.SNOW,
+                eaqi = air?.eaqi,
+                uvIndex = air?.uvIndex,
+                daylight = daylight,
+            ),
+        )
+    }
+
     private data class Extras(
         val forecast: Forecast?,
         val battery: TabletBattery?,
@@ -200,6 +236,7 @@ class WallViewModel(
         val day: HistoryDoc?,
         val month: HistoryDoc?,
         val monthLoaded: Boolean,
+        val air: AirQuality?,
     )
 
     private companion object {

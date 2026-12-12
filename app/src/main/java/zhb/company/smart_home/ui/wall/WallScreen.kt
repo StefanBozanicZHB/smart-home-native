@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
+import androidx.compose.material.icons.automirrored.outlined.DirectionsBike
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.LocalFireDepartment
@@ -83,6 +86,11 @@ import zhb.company.smart_home.R
 import zhb.company.smart_home.data.wall.WallProblem
 import zhb.company.smart_home.data.wall.WeatherRepository
 import zhb.company.smart_home.domain.heating.HeatPumpStatus
+import zhb.company.smart_home.domain.wall.Activity
+import zhb.company.smart_home.domain.wall.ActivityAdvice
+import zhb.company.smart_home.domain.wall.AirLevel
+import zhb.company.smart_home.domain.wall.AirQuality
+import zhb.company.smart_home.domain.wall.Fitness
 import zhb.company.smart_home.domain.wall.Forecast
 import zhb.company.smart_home.domain.wall.MoonPhase
 import zhb.company.smart_home.domain.wall.SunTimes
@@ -107,7 +115,7 @@ fun WallScreen(darkTheme: Boolean, night: Boolean, onOpenApp: () -> Unit, viewMo
             Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ClockPanel()
-                    WeatherPanel(state.forecast, state.outdoor, state.nowMs, Modifier.weight(1f))
+                    WeatherPanel(state.forecast, state.outdoor, state.nowMs, state.air, state.activities, Modifier.weight(1f))
                 }
                 Column(Modifier.weight(6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RoomsPanel(state.rooms)
@@ -265,19 +273,19 @@ private fun hm(ms: Long) = hm(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefau
 // ---------------------------------------------------------------- left: outside and forecast
 
 @Composable
-private fun WeatherPanel(forecast: Forecast?, outdoor: WallOutdoor, nowMs: Long, modifier: Modifier) {
+private fun WeatherPanel(
+    forecast: Forecast?,
+    outdoor: WallOutdoor,
+    nowMs: Long,
+    air: AirQuality?,
+    activities: List<ActivityAdvice>,
+    modifier: Modifier,
+) {
     val c = LocalWallColors.current
     val today = LocalDate.now()
     Panel(modifier.fillMaxWidth()) {
-        Head(stringResource(R.string.wall_outside)) {
-            val age = forecast?.let { nowMs - it.fetchedMs }
-            Text(
-                if (age != null && age > WeatherRepository.OLD_MS) stringResource(R.string.wall_forecast_old, age / 3_600_000)
-                else stringResource(R.string.wall_forecast_source),
-                color = if (age != null && age > WeatherRepository.OLD_MS) c.accent else c.muted,
-                fontSize = 10.sp,
-            )
-        }
+        // No title: the space goes to the hourly chart. The source is named in the status strip.
+        val forecastAge = forecast?.let { nowMs - it.fetchedMs }?.takeIf { it > WeatherRepository.OLD_MS }
         Row(verticalAlignment = Alignment.CenterVertically) {
             forecast?.currentKind?.let { WeatherIcon(it, Modifier.size(50.dp)) }
             Spacer(Modifier.width(12.dp))
@@ -301,9 +309,12 @@ private fun WeatherPanel(forecast: Forecast?, outdoor: WallOutdoor, nowMs: Long,
                     else if (measured) add(stringResource(R.string.wall_measured))
                 }
                 Text(parts.joinToString(" · "), color = c.muted, fontSize = 12.sp, maxLines = 2)
+                // Only when the forecast could not be refreshed for a while.
+                forecastAge?.let { Text(stringResource(R.string.wall_forecast_old, it / 3_600_000), color = c.accent, fontSize = 12.sp, maxLines = 1) }
             }
             forecast?.windKmh?.let { WindBlock(it, forecast.windDirection, forecast.windGustsKmh) }
         }
+        if (air != null || activities.isNotEmpty()) AirAndActivities(air, activities)
         if (forecast == null) {
             Spacer(Modifier.weight(1f))
             Text(stringResource(R.string.wall_forecast_none), color = c.muted, fontSize = 13.sp)
@@ -357,6 +368,63 @@ private fun WindBlock(kmh: Double, direction: Double?, gusts: Double?) {
         }
         gusts?.takeIf { it >= kmh + 5 }?.let {
             Text(stringResource(R.string.wall_wind_gusts, Math.round(it)), color = if (it >= WIND_STRONG_KMH) c.accent else c.muted, fontSize = 12.sp)
+        }
+    }
+}
+
+/** Air quality (EAQI band, PM2.5, PM10) and whether it is a time for a walk, a run or a ride. */
+@Composable
+private fun AirAndActivities(air: AirQuality?, activities: List<ActivityAdvice>) {
+    val c = LocalWallColors.current
+    val levels = stringArrayResource(R.array.wall_air_levels)
+    val reasons = stringArrayResource(R.array.wall_activity_reasons)
+    val names = stringArrayResource(R.array.wall_activities)
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            val level = air?.level
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(stringResource(R.string.wall_air) + " ", color = c.muted, fontSize = 13.sp)
+                Text(
+                    level?.let { levels[it.ordinal] } ?: NO_VALUE,
+                    color = when (level) {
+                        null -> c.muted
+                        AirLevel.GOOD, AirLevel.FAIR -> c.ok
+                        AirLevel.MODERATE -> c.accent
+                        else -> c.bad
+                    },
+                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                )
+            }
+            if (air != null) {
+                Text(
+                    listOfNotNull(
+                        air.pm25?.let { "PM2.5 ${Math.round(it)}" },
+                        air.pm10?.let { "PM10 ${Math.round(it)}" },
+                        air.eaqi?.let { "EAQI $it" },
+                    ).joinToString(" · "),
+                    color = c.muted, fontSize = 11.sp, maxLines = 1,
+                )
+            }
+        }
+        activities.forEach { a ->
+            val color = when (a.fitness) {
+                Fitness.GOOD -> c.ok
+                Fitness.FAIR -> c.accent
+                Fitness.BAD -> c.bad
+            }
+            Column(Modifier.width(50.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    when (a.activity) {
+                        Activity.WALK -> Icons.AutoMirrored.Outlined.DirectionsWalk
+                        Activity.RUN -> Icons.AutoMirrored.Outlined.DirectionsRun
+                        Activity.BIKE -> Icons.AutoMirrored.Outlined.DirectionsBike
+                    },
+                    contentDescription = names[a.activity.ordinal],
+                    tint = color,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(a.reason?.let { reasons[it.ordinal] } ?: stringResource(R.string.wall_activity_ok), color = color, fontSize = 10.sp, lineHeight = 11.sp, maxLines = 1)
+            }
         }
     }
 }
@@ -844,6 +912,8 @@ private fun Footer(state: WallState, onOpenApp: () -> Unit) {
                     )
                 }
             }
+            // Open-Meteo's data is CC BY 4.0: the source stays on screen.
+            Text(stringResource(R.string.wall_forecast_source), color = c.muted, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(end = 4.dp))
             IconButton(onClick = onOpenApp, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.wall_open_app), tint = c.muted, modifier = Modifier.size(20.dp))
             }

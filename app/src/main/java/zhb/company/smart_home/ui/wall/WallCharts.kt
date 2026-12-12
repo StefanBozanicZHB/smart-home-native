@@ -48,15 +48,19 @@ data class WallColors(
     /** Heating. */
     val warm: Color,
     val ok: Color,
+    /** Bad: poor air, not a day for a run. */
+    val bad: Color,
 ) {
     companion object {
         val Dark = WallColors(
             bg = Color(0xFF0F1418), panel = Color(0xFF171E23), line = Color(0xFF26313A), fg = Color(0xFFE8EEF2),
             muted = Color(0xFF8B9AA6), accent = Color(0xFFF2B84B), cool = Color(0xFF6FB7E0), warm = Color(0xFFEF8A5C), ok = Color(0xFF69C08B),
+            bad = Color(0xFFE5534B),
         )
         val Light = WallColors(
             bg = Color(0xFFEEF2F4), panel = Color(0xFFFFFFFF), line = Color(0xFFD8E0E5), fg = Color(0xFF172026),
             muted = Color(0xFF5D6B76), accent = Color(0xFFC98A12), cool = Color(0xFF2B7FB0), warm = Color(0xFFC8582A), ok = Color(0xFF2F8F57),
+            bad = Color(0xFFC93A33),
         )
     }
 }
