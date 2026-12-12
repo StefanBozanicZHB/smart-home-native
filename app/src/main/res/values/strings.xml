@@ -657,8 +657,20 @@
         <item>novembar</item>
         <item>decembar</item>
     </string-array>
-    <string name="wall_sunrise">izlazak %1$s</string>
-    <string name="wall_sunset">zalazak %1$s</string>
+    <string name="wall_sun">Sunce</string>
+    <string name="wall_sunrise_label">izlazak</string>
+    <string name="wall_sunset_label">zalazak</string>
+    <string name="wall_sun_rises_in">izlazi za %1$s</string>
+    <string name="wall_sun_sets_in">zalazi za %1$s</string>
+    <string name="wall_sun_rises_tomorrow">izlazi sutra u %1$s</string>
+    <string name="wall_humidity_dry">suv vazduh</string>
+    <string name="wall_humidity_ok">prijatna vlažnost</string>
+    <string name="wall_humidity_wet">vlažan vazduh</string>
+    <string name="wall_yard_sprinklers">Prskalice</string>
+    <string name="wall_sprinklers_now">zalivanje u toku</string>
+    <string name="wall_sprinklers_paused">pauzirano</string>
+    <string name="wall_sprinklers_today">danas u %1$s</string>
+    <string name="wall_sprinklers_tomorrow">sutra u %1$s</string>
     <string name="wall_day_length">dan traje %1$d h %2$d min</string>
     <string name="wall_outside">Napolju · dvorište</string>
     <string name="wall_forecast_source">prognoza: Open-Meteo.com</string>
@@ -683,8 +695,6 @@
     <string name="wall_rooms">Sobe</string>
     <string name="wall_room_upper">Boravak, sprat</string>
     <string name="wall_room_ground">Boravak, prizemlje</string>
-    <string name="wall_here">ovde</string>
-    <string name="wall_humidity">vlažnost %1$s %%</string>
     <string name="wall_stale_since">nije osveženo od %1$s</string>
     <string name="wall_heating">Grejanje · toplotna pumpa</string>
     <string name="wall_heating_running_for">radi %1$d min</string>
@@ -693,11 +703,6 @@
     <string name="wall_heating_safe">bezbedni režim</string>
     <string name="wall_heating_min_today">min danas</string>
     <string name="wall_heating_flow">polaz %1$s°</string>
-    <string name="wall_heating_off_season">van sezone</string>
-    <string name="wall_heating_last_run">Poslednji rad</string>
-    <string name="wall_heating_main_switch">Glavni prekidač</string>
-    <string name="wall_heating_main_off">isključen</string>
-    <string name="wall_date_short">%1$d. %2$s</string>
     <string name="wall_yesterday">juče %1$s</string>
     <string name="wall_yard">Dvorište i bazen</string>
     <string name="wall_yard_lights">Neon / lampa</string>

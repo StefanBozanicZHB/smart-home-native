@@ -31,6 +31,7 @@ import zhb.company.smart_home.data.wall.WeatherRepository
 import zhb.company.smart_home.domain.heating.HeatPumpStatus
 import zhb.company.smart_home.domain.model.Reading
 import zhb.company.smart_home.domain.model.SmartHomeState
+import zhb.company.smart_home.domain.garden.NextStart
 import zhb.company.smart_home.domain.wall.Forecast
 import zhb.company.smart_home.domain.wall.HeatingDay
 import zhb.company.smart_home.domain.wall.HeatingToday
@@ -38,7 +39,7 @@ import zhb.company.smart_home.ui.format.Readings
 import zhb.company.smart_home.ui.system.NodeLabels
 
 /** One room tile: temperature and humidity as shown, and since when it is stale (null = current). */
-data class WallRoom(val name: Int, val temperature: String, val humidity: String, val staleSinceMs: Long?, val here: Boolean = false)
+data class WallRoom(val name: Int, val temperature: String, val humidity: String, val staleSinceMs: Long?)
 
 data class WallOutdoor(
     /** Measured by Node 2, "--" when missing. */
@@ -52,11 +53,8 @@ data class WallHeating(
     val status: HeatPumpStatus,
     val flowTemp: String,
     val today: HeatingToday,
+    /** Out of season the wall shows the yard instead of the heating. */
     val outOfSeason: Boolean,
-    /** End of the last run within the last 24 h, else null. */
-    val lastRunEndMs: Long?,
-    /** The last day with a run in the month history. */
-    val lastRunDay: LocalDate?,
 )
 
 data class WallYard(
@@ -68,6 +66,13 @@ data class WallYard(
     val fountainAt: String?,
     val poolTemperature: String,
     val poolStaleSinceMs: Long?,
+    /** Sprinklers (Node 1): a run is going on now. */
+    val wateringNow: Boolean,
+    /** Automatic watering switched off, or paused (e.g. after rain). */
+    val wateringOff: Boolean,
+    val wateringPaused: Boolean,
+    /** The next scheduled start, when there is one. */
+    val nextWatering: NextStart?,
 )
 
 data class WallFooter(val nodesOnline: Int, val nodesTotal: Int, val connected: Boolean, val battery: TabletBattery?)
@@ -158,8 +163,6 @@ class WallViewModel(
                     monthKnown = x.monthLoaded,
                     today = today,
                 ),
-                lastRunEndMs = HeatingDay.lastRunEnd(x.day),
-                lastRunDay = lastRunDay,
             ),
             yard = WallYard(
                 neonOn = n2?.neon == true,
@@ -170,6 +173,10 @@ class WallViewModel(
                 fountainAt = n1.state?.fountain?.today?.get("pump")?.on?.takeIf { it > nowTime },
                 poolTemperature = Readings.temperature(home.temperaturePool),
                 poolStaleSinceMs = home.staleSince(Reading.POOL_TEMPERATURE),
+                wateringNow = n1.state?.run != null,
+                wateringOff = n1.state?.auto == false,
+                wateringPaused = n1.state?.paused == true,
+                nextWatering = n1.state?.next,
             ),
             footer = WallFooter(
                 nodesOnline = NodeLabels.ACTIVE.count { home.nodeStatus(it) == NodeStatus.ONLINE },
@@ -181,10 +188,10 @@ class WallViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WallState())
 
-    private fun rooms(home: SmartHomeState): List<WallRoom> = buildList {
-        add(WallRoom(R_UPPER, Readings.temperature(home.temperatureLivingRoomUp), Readings.percent(home.humidityLivingRoomUp), home.staleSince(Reading.UPPER_TEMPERATURE), here = true))
-        add(WallRoom(R_GROUND, Readings.temperature(home.temperatureLivingRoomDown), Readings.percent(home.humidityLivingRoomDown), home.staleSince(Reading.GROUND_TEMPERATURE)))
-    }
+    private fun rooms(home: SmartHomeState): List<WallRoom> = listOf(
+        WallRoom(R_UPPER, Readings.temperature(home.temperatureLivingRoomUp), Readings.percent(home.humidityLivingRoomUp), home.staleSince(Reading.UPPER_TEMPERATURE)),
+        WallRoom(R_GROUND, Readings.temperature(home.temperatureLivingRoomDown), Readings.percent(home.humidityLivingRoomDown), home.staleSince(Reading.GROUND_TEMPERATURE)),
+    )
 
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
     private data class Extras(

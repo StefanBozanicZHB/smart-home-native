@@ -41,15 +41,6 @@ object HeatingDay {
         return HeatingToday(merged, merged.sumOf { it.endMs - it.startMs } / 60_000, merged.size)
     }
 
-    /** The end of the last run in the day history (last 24 h), or null. */
-    fun lastRunEnd(day: HistoryDoc?): Long? {
-        day ?: return null
-        val pump = day[HistorySeriesNames.PUMP]?.avg ?: return null
-        val i = pump.indexOfLast { (it ?: 0f) >= ON_SHARE }
-        if (i < 0) return null
-        return day.times.getOrNull(i + 1) ?: day.endMs
-    }
-
     /** The last day in the month history on which the pump ran at all. */
     fun lastRunDay(month: HistoryDoc?, zone: ZoneId = ZoneId.systemDefault()): LocalDate? {
         month ?: return null

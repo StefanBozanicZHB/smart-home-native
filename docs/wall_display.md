@@ -46,8 +46,6 @@ All texts in Serbian (Latin), as in the rest of the app.
 
 - `H:MM` very large (about 160 dp), seconds small beside it.
 - Date: weekday, day, month, year: "četvrtak, 26. novembar 2026.".
-- Sunrise, sunset, day length. Computed on the device with the same NOAA formula and coordinates as the
-  firmware (`smart-home-mcu/lib/zhb_schedule`, default 44.8125, 20.4612), no network.
 
 ### Left: outside and forecast
 
@@ -62,31 +60,32 @@ All texts in Serbian (Latin), as in the rest of the app.
 
 ### Right: rooms
 
-Three rooms side by side, temperature large, humidity below:
-- Boravak, sprat: `node8/temperature`, `node8/humidity` (marked "ovde");
-- Boravak, prizemlje: `node4/*`;
-- Spavaća, prizemlje: `node11/*` (shown when Node 11 reports).
+Two rooms side by side, temperature and humidity equally large, with the humidity in words below
+("suv vazduh" under 35 %, "prijatna vlažnost", "vlažan vazduh" over 60 %):
+- Boravak, sprat: `node8/temperature`, `node8/humidity`;
+- Boravak, prizemlje: `node4/*`.
 
 Readings that stopped updating use the app's existing stale style.
 
-### Right: heating (changes with the season)
+### Right: heating in season, yard out of season
 
 - **In season:** header with a pill "radi 18 min" or "miruje"; total run time and number of cycles
   today; flow temperature as small secondary text; a **0–24 h strip** with every heat pump run of today
   marked, the part after "now" faded. Reuse the existing heat pump status and pump-run data
   (`Node5Repository`, `HeatPumpStatus`, history pump runs); when Node 10 is installed, `node10/run` and
   `node10/energy` can add kWh today.
-- **Out of season:** the tile shrinks to two lines: last run (date and time) and last season's
-  dates and total run time. Out of season = the heat pump has not run for 7 days, or the main switch is
-  off (`node5` main switch). No empty charts.
+- **Out of season** the yard takes its place (see below). Out of season = the heat pump has not run
+  for 7 days, or the main switch is off (`node5` main switch). No empty charts.
+
+- **Dvorište i bazen** (out of season): next switch-on of neon and lamp from `node2/state` (`*_today`),
+  fountain and the next sprinkler run from `node1/state`, pool water temperature from Node 6.
 
 ### Right: two small tiles
 
-- **Ulazna vrata:** lock state from `node3/state`; the last access events from `node3/access`
-  (time, `name` or "dugme iznutra" / "aplikacija" / "nepoznata kartica"). The retained topic holds only
-  the last event, so keep the ones received while the screen runs (up to 3); never show `uid_end`.
-- **Dvorište i bazen:** next switch-on of neon and lamp from `node2/state` (`*_today`), fountain from
-  `node1/state`, pool water temperature from Node 6.
+- **Sunce:** sunrise and sunset large, day length, and how long until the next one ("zalazi za
+  1 h 5 min"). Computed on the device with the same NOAA formula and coordinates as the firmware
+  (`smart-home-mcu/lib/zhb_schedule`, default 44.8125, 20.4612), no network.
+- **Radio:** six stations, play/pause, voice command, volume.
 
 ### Bottom strip
 

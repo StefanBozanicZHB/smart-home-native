@@ -88,10 +88,13 @@ fun WallScreen(darkTheme: Boolean, night: Boolean, onOpenApp: () -> Unit, viewMo
                 }
                 Column(Modifier.weight(6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RoomsPanel(state.rooms)
-                    state.heating?.let { HeatingPanel(it, state.nowMs) }
+                    // Winter: the heating; out of season (summer) the yard, pool and sprinklers.
+                    val heating = state.heating
+                    if (heating != null && !heating.outOfSeason) HeatingPanel(heating, state.nowMs)
+                    else YardPanel(state.yard, Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SunPanel(Modifier.weight(1f).fillMaxHeight())
                         RadioPanel(Modifier.weight(1f).fillMaxHeight())
-                        YardPanel(state.yard, Modifier.weight(1f).fillMaxHeight())
                     }
                     Footer(state, onOpenApp)
                 }
@@ -193,7 +196,6 @@ private fun ClockPanel() {
     val weekdays = stringArrayResource(R.array.wall_weekdays)
     val months = stringArrayResource(R.array.wall_months)
     val date = time.toLocalDate()
-    val sun = remember(date) { SunTimes.of(date, zone) }
     Panel(Modifier.fillMaxWidth(), padding = 10) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text("${time.hour}:%02d".format(time.minute), color = c.fg, style = TextStyle(fontFamily = CondensedLight, fontSize = 116.sp, lineHeight = 116.sp))
@@ -202,16 +204,9 @@ private fun ClockPanel() {
         Text(
             "${weekdays[time.dayOfWeek.value % 7]}, ${date.dayOfMonth}. ${months[date.monthValue - 1]} ${date.year}.",
             color = c.fg,
-            fontSize = 18.sp,
+            fontSize = 20.sp,
+            modifier = Modifier.padding(bottom = 2.dp),
         )
-        if (sun != null) {
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                val len = sun.dayLength.toMinutes()
-                Text(stringResource(R.string.wall_sunrise, hm(sun.sunrise)), color = c.muted, fontSize = 13.sp)
-                Text(stringResource(R.string.wall_sunset, hm(sun.sunset)), color = c.muted, fontSize = 13.sp)
-                Text(stringResource(R.string.wall_day_length, len / 60, len % 60), color = c.muted, fontSize = 13.sp)
-            }
-        }
     }
 }
 
@@ -318,20 +313,23 @@ private fun RoomsPanel(rooms: List<WallRoom>) {
     val c = LocalWallColors.current
     Panel(Modifier.fillMaxWidth()) {
         Head(stringResource(R.string.wall_rooms))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             rooms.forEach { room ->
                 Column(Modifier.weight(1f)) {
-                    Row {
-                        Text(stringResource(room.name), color = c.fg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (room.here) Text(" · " + stringResource(R.string.wall_here), color = c.accent, fontSize = 13.sp, maxLines = 1)
-                    }
+                    Text(stringResource(room.name), color = c.fg, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val stale = room.staleSinceMs != null
-                    Big(comma(room.temperature), 36.sp, color = if (stale) c.muted else c.fg, unit = "°")
+                    val valueColor = if (stale) c.muted else c.fg
+                    // Temperature and humidity equally large: in winter the heating dries the air.
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        Big(comma(room.temperature), 40.sp, color = valueColor, unit = "°")
+                        Big(room.humidity, 40.sp, color = valueColor, unit = " %")
+                    }
+                    val comfort = humidityComfort(room.humidity)
                     Text(
                         if (stale) stringResource(R.string.wall_stale_since, hm(room.staleSinceMs!!))
-                        else stringResource(R.string.wall_humidity, room.humidity),
-                        color = if (stale) c.accent else c.muted,
-                        fontSize = 12.sp,
+                        else comfort?.let { stringResource(it.first) }.orEmpty(),
+                        color = if (stale) c.accent else comfort?.second ?: c.muted,
+                        fontSize = 13.sp,
                         maxLines = 1,
                     )
                 }
@@ -340,23 +338,78 @@ private fun RoomsPanel(rooms: List<WallRoom>) {
     }
 }
 
+/** Indoor humidity in words: below 35 % dry, above 60 % humid (common comfort range for a home). */
+@Composable
+private fun humidityComfort(humidity: String): Pair<Int, Color>? {
+    val c = LocalWallColors.current
+    val h = humidity.toIntOrNull() ?: return null
+    return when {
+        h < 35 -> R.string.wall_humidity_dry to c.accent
+        h > 60 -> R.string.wall_humidity_wet to c.cool
+        else -> R.string.wall_humidity_ok to c.ok
+    }
+}
+
+// ---------------------------------------------------------------- right: sun
+
+/** Sunrise and sunset large, the day length, and how long until the next one. Updated every minute. */
+@Composable
+private fun SunPanel(modifier: Modifier) {
+    val c = LocalWallColors.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(60_000 - now % 60_000)
+        }
+    }
+    val zone = ZoneId.systemDefault()
+    val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val sun = remember(date) { SunTimes.of(date, zone) }
+    val tomorrow = remember(date) { SunTimes.of(date.plusDays(1), zone) }
+    Panel(modifier) {
+        Head(stringResource(R.string.wall_sun))
+        if (sun == null) return@Panel
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.wall_sunrise_label), color = c.muted, fontSize = 12.sp)
+                Big(hm(sun.sunrise), 34.sp, color = c.accent)
+            }
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.wall_sunset_label), color = c.muted, fontSize = 12.sp)
+                Big(hm(sun.sunset), 34.sp, color = c.warm)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        val len = sun.dayLength.toMinutes()
+        Text(stringResource(R.string.wall_day_length, len / 60, len % 60), color = c.muted, fontSize = 13.sp)
+        val rise = sun.sunrise.toInstant().toEpochMilli()
+        val set = sun.sunset.toInstant().toEpochMilli()
+        Text(
+            when {
+                now < rise -> stringResource(R.string.wall_sun_rises_in, untilText(rise - now))
+                now < set -> stringResource(R.string.wall_sun_sets_in, untilText(set - now))
+                tomorrow != null -> stringResource(R.string.wall_sun_rises_tomorrow, hm(tomorrow.sunrise))
+                else -> ""
+            },
+            color = c.fg,
+            fontSize = 14.sp,
+            maxLines = 1,
+        )
+    }
+}
+
+/** "1 h 5 min", "45 min". */
+private fun untilText(ms: Long): String {
+    val minutes = (ms + 59_999) / 60_000
+    return if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
+}
+
 // ---------------------------------------------------------------- right: heating
 
 @Composable
 private fun HeatingPanel(h: WallHeating, nowMs: Long) {
     val c = LocalWallColors.current
-    if (h.outOfSeason) {
-        // Out of season: two lines, no empty charts.
-        Panel(Modifier.fillMaxWidth(), padding = 10) {
-            Head(stringResource(R.string.wall_heating)) { Pill(stringResource(R.string.wall_heating_off_season), c.muted) }
-            val last = h.lastRunEndMs?.let { dayTime(it, nowMs) }
-                ?: h.lastRunDay?.let { stringResource(R.string.wall_date_short, it.dayOfMonth, stringArrayResource(R.array.wall_months)[it.monthValue - 1]) }
-                ?: NO_VALUE
-            KeyValue(stringResource(R.string.wall_heating_last_run), last, first = true)
-            if (h.status == HeatPumpStatus.Off) KeyValue(stringResource(R.string.wall_heating_main_switch), stringResource(R.string.wall_heating_main_off), first = false)
-        }
-        return
-    }
     val zone = ZoneId.systemDefault()
     val dayStart = remember(nowMs / 3_600_000) { LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli() }
     Panel(Modifier.fillMaxWidth()) {
@@ -437,6 +490,22 @@ private fun YardPanel(yard: WallYard?, modifier: Modifier) {
                 else -> NO_VALUE
             },
             first = false,
+        )
+        KeyValue(
+            stringResource(R.string.wall_yard_sprinklers),
+            when {
+                yard.wateringNow -> stringResource(R.string.wall_sprinklers_now)
+                yard.wateringOff -> stringResource(R.string.wall_off)
+                yard.wateringPaused -> stringResource(R.string.wall_sprinklers_paused)
+                yard.nextWatering != null -> when (yard.nextWatering.inDays) {
+                    0 -> stringResource(R.string.wall_sprinklers_today, yard.nextWatering.time)
+                    1 -> stringResource(R.string.wall_sprinklers_tomorrow, yard.nextWatering.time)
+                    else -> pluralStringResource(R.plurals.irrigation_next_in_days, yard.nextWatering.inDays, yard.nextWatering.inDays, yard.nextWatering.time)
+                }
+                else -> NO_VALUE
+            },
+            first = false,
+            valueColor = if (yard.wateringNow) c.cool else c.fg,
         )
         KeyValue(
             stringResource(R.string.wall_yard_pool),
