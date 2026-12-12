@@ -95,6 +95,7 @@ val mqttModule = module {
     single { TabletReporter(context = androidContext(), mqtt = get(), scope = get(named(APP_SCOPE))) }
     single {
         WallMode(
+            context = androidContext(),
             preferences = get(), mqtt = get(), auth = get(), reporter = get(), weather = get(),
             scope = get(named(APP_SCOPE)),
         )

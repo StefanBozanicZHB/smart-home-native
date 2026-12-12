@@ -2,6 +2,7 @@ package zhb.company.smart_home.ui.wall
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import android.os.Build
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -73,10 +74,14 @@ fun WallHost(activity: Activity, darkTheme: Boolean, lastTouchMs: LongState) {
         val window = activity.window
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Over the lock screen: after SystemUI restarts (it hangs and is restarted now and then on this
+        // tablet) the lock screen comes back on top, and behind it the screen would time out.
+        showOverLockScreen(activity, true)
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
+            showOverLockScreen(activity, false)
             voice.release()
             news.release()
             radio.release() // the radio belongs to the wall: off with it
@@ -98,5 +103,17 @@ fun WallHost(activity: Activity, darkTheme: Boolean, lastTouchMs: LongState) {
         SmartHomeNavGraph(startDestination = if (repository.hasSession) Destination.Home.route else Destination.Auth.route)
     } else {
         WallScreen(darkTheme = darkTheme, night = night, onOpenApp = { showApp = true })
+    }
+}
+
+@Suppress("DEPRECATION") // the window flags are the way on Android 7-8.0
+private fun showOverLockScreen(activity: Activity, on: Boolean) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        activity.setShowWhenLocked(on)
+        activity.setTurnScreenOn(on)
+    } else {
+        val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+            WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+        if (on) activity.window.addFlags(flags) else activity.window.clearFlags(flags)
     }
 }
