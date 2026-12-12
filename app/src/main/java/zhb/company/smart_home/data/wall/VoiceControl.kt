@@ -35,7 +35,7 @@ sealed interface VoiceState {
  * it into text, [VoiceCommands] into a command, and the command goes to [radio]. The radio is
  * turned down while listening. All calls on the main thread.
  */
-class VoiceControl(private val context: Context, private val radio: RadioPlayer) {
+class VoiceControl(private val context: Context, private val radio: RadioPlayer, private val actions: WallActions) {
     private val _state = MutableStateFlow<VoiceState>(VoiceState.Idle)
     val state: StateFlow<VoiceState> = _state.asStateFlow()
 
@@ -124,7 +124,7 @@ class VoiceControl(private val context: Context, private val radio: RadioPlayer)
             runCatching { android.util.Log.i("VoiceControl", "heard=$all command=$command") }
             // Back to full volume first, so a volume command is not undone by the ducking.
             radio.duck(false)
-            command?.let(radio::execute)
+            command?.let(actions::execute)
             finish(VoiceState.Done(all.firstOrNull().orEmpty(), command))
         }
 

@@ -39,7 +39,7 @@ object TabletTopics {
  */
 class RadioCommandServer(
     private val mqtt: SmartHomeRepository,
-    private val radio: RadioPlayer,
+    private val actions: WallActions,
     private val wallMode: WallMode,
     private val scope: CoroutineScope,
 ) {
@@ -51,7 +51,7 @@ class RadioCommandServer(
             val (id, command) = RadioCommandJson.decode(payload) ?: (null to null)
             // ExoPlayer and the audio manager are used on the main thread.
             main.post {
-                val ok = command != null && radio.execute(command)
+                val ok = command != null && actions.execute(command)
                 val error = when {
                     command == null -> "bad_command"
                     !ok -> "unknown_station"

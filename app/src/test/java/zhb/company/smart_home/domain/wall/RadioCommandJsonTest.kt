@@ -13,6 +13,7 @@ class RadioCommandJsonTest {
         VoiceCommand.NextStation,
         VoiceCommand.ChangeVolume(-2),
         VoiceCommand.SetVolume(8),
+        VoiceCommand.News,
     )
 
     @Test

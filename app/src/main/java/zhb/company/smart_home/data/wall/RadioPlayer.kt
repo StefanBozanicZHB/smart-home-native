@@ -106,6 +106,7 @@ class RadioPlayer(private val context: Context) {
             VoiceCommand.NextStation -> next()
             is VoiceCommand.ChangeVolume -> changeVolume(command.steps)
             is VoiceCommand.SetVolume -> setVolume(command.level)
+            VoiceCommand.News -> return false // handled by WallActions
         }
         return true
     }

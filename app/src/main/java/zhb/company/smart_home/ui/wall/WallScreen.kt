@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
@@ -60,7 +61,11 @@ import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import zhb.company.smart_home.data.wall.RadioPlayer
+import zhb.company.smart_home.data.wall.NewsReader
+import zhb.company.smart_home.data.wall.NewsState
 import zhb.company.smart_home.data.wall.VoiceControl
+import zhb.company.smart_home.data.wall.WallActions
+import zhb.company.smart_home.domain.wall.VoiceCommand
 import zhb.company.smart_home.data.wall.VoiceState
 import zhb.company.smart_home.data.wall.RadioStations
 import kotlin.math.roundToInt
@@ -563,10 +568,17 @@ private fun YardPanel(yard: WallYard?, modifier: Modifier) {
 
 /** Internet radio: station buttons, play/pause, media volume down/up and what is playing. */
 @Composable
-private fun RadioPanel(modifier: Modifier, radio: RadioPlayer = koinInject(), voice: VoiceControl = koinInject()) {
+private fun RadioPanel(
+    modifier: Modifier,
+    radio: RadioPlayer = koinInject(),
+    voice: VoiceControl = koinInject(),
+    news: NewsReader = koinInject(),
+    actions: WallActions = koinInject(),
+) {
     val c = LocalWallColors.current
     val r by radio.state.collectAsStateWithLifecycle()
     val v by voice.state.collectAsStateWithLifecycle()
+    val n by news.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { radio.refreshVolume() }
     val context = androidx.compose.ui.platform.LocalContext.current
     val askMic = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
@@ -598,7 +610,7 @@ private fun RadioPanel(modifier: Modifier, radio: RadioPlayer = koinInject(), vo
                             .clip(RoundedCornerShape(50))
                             .background(if (selected) c.accent else Color.Transparent)
                             .border(1.dp, if (selected) c.accent else c.line, RoundedCornerShape(50))
-                            .clickable { if (selected) radio.pause() else radio.play(st) }
+                            .clickable { actions.execute(if (selected) VoiceCommand.Pause else VoiceCommand.PlayStation(st.id)) }
                             .padding(vertical = 7.dp),
                     )
                 }
@@ -606,9 +618,31 @@ private fun RadioPanel(modifier: Modifier, radio: RadioPlayer = koinInject(), vo
                 repeat(3 - stations.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        // News: the RTS headlines read aloud (the radio pauses meanwhile).
+        val reading = news.isActive
+        Row(
+            Modifier
+                .padding(top = 6.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(if (reading) c.cool else Color.Transparent)
+                .border(1.dp, if (reading) c.cool else c.line, RoundedCornerShape(50))
+                .clickable { actions.execute(VoiceCommand.News) }
+                .padding(vertical = 7.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Newspaper, contentDescription = null, tint = if (reading) c.bg else c.fg, modifier = Modifier.size(16.dp))
+            Text(
+                " " + stringResource(if (reading) R.string.wall_news_stop else R.string.wall_news),
+                color = if (reading) c.bg else c.fg,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (r.playing) radio.pause() else radio.resume() }, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = { actions.execute(if (r.playing) VoiceCommand.Pause else VoiceCommand.Resume) }, modifier = Modifier.size(48.dp)) {
                 Icon(
                     if (r.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     contentDescription = stringResource(if (r.playing) R.string.wall_radio_pause else R.string.wall_radio_play),
@@ -634,8 +668,8 @@ private fun RadioPanel(modifier: Modifier, radio: RadioPlayer = koinInject(), vo
                 Icon(Icons.Outlined.VolumeUp, contentDescription = stringResource(R.string.wall_radio_volume_up), tint = c.muted)
             }
         }
-        // The voice command first (while listening and a few seconds after), else what is playing.
-        val voiceLine = voiceText(v)
+        // The voice command first (while listening and a few seconds after), then the news, else what is playing.
+        val voiceLine = voiceText(v) ?: newsText(n)
         val line = when {
             voiceLine != null -> voiceLine
             !r.playing -> null
@@ -651,6 +685,20 @@ private fun RadioPanel(modifier: Modifier, radio: RadioPlayer = koinInject(), vo
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+private fun newsText(n: NewsState): String? = when (n) {
+    NewsState.Idle -> null
+    NewsState.Loading -> stringResource(R.string.wall_news_loading)
+    is NewsState.Reading -> "${n.index + 1}/${n.count} · ${n.headline}"
+    is NewsState.Failed -> stringResource(
+        when (n.reason) {
+            NewsState.Reason.NO_VOICE -> R.string.wall_news_no_voice
+            NewsState.Reason.NO_NEWS -> R.string.wall_news_none
+            NewsState.Reason.NETWORK -> R.string.wall_news_network
+        },
+    )
 }
 
 @Composable

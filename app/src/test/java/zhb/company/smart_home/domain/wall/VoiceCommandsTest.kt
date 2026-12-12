@@ -32,6 +32,13 @@ class VoiceCommandsTest {
     }
 
     @Test
+    fun `news`() {
+        assertEquals(VoiceCommand.News, p("Pročitaj vesti"))
+        assertEquals(VoiceCommand.News, p("pusti vesti"))
+        assertEquals(VoiceCommand.News, p("šta ima novo"))
+    }
+
+    @Test
     fun `pause and stop`() {
         assertEquals(Pause, p("pauza"))
         assertEquals(Pause, p("Ugasi radio"))

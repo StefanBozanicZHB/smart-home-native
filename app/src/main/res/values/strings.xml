@@ -753,6 +753,13 @@
     <string name="radio_voice_done">Tablet: „%1$s“ ✓</string>
     <string name="radio_voice_rejected">Tablet nije prihvatio komandu.</string>
     <string name="radio_voice_no_answer">Tablet se ne javlja (da li je zidni mod uključen?).</string>
+    <string name="wall_news">Vesti RTS-a</string>
+    <string name="wall_news_stop">Zaustavi vesti</string>
+    <string name="wall_news_loading">Učitavam vesti RTS-a…</string>
+    <string name="wall_news_no_voice">Tablet nema srpski glas za čitanje (Google TTS).</string>
+    <string name="wall_news_none">Na stranici RTS-a nema vesti (promenjena stranica?).</string>
+    <string name="wall_news_network">RTS se ne javlja, proveri internet.</string>
+    <string name="news_intro">Вести Радио-телевизије Србије.</string>
     <string name="wall_radio_connecting">Povezivanje…</string>
     <string name="wall_radio_failed">Stanica se ne javlja, pokušavam ponovo…</string>
     <string name="wall_problem_signed_out">Niste prijavljeni: otvorite aplikaciju (zupčanik) i prijavite se jednom.</string>

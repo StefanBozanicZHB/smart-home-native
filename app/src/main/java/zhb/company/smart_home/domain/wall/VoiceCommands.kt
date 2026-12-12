@@ -19,6 +19,9 @@ sealed interface VoiceCommand {
 
     /** Set the volume to [level] (device steps, usually 0-15). */
     data class SetVolume(val level: Int) : VoiceCommand
+
+    /** Read the RTS headlines aloud (or stop reading them). */
+    data object News : VoiceCommand
 }
 
 /**
@@ -45,6 +48,7 @@ object VoiceCommands {
     private val NEXT = listOf("sledeca", "sledecu", "sledeci", "druga stanica", "drugu stanicu", "promeni stanicu", "promeni radio", "dalje")
     private val LOUDER = listOf("glasnije", "pojacaj", "jace", "pojacati")
     private val QUIETER = listOf("tise", "smanji", "utisaj", "slabije", "stisaj")
+    private val NEWS = listOf("vesti", "vest", "novosti", "dnevnik")
     private val PLAY = listOf("pusti", "pustaj", "ukljuci", "upali", "nastavi", "sviraj", "play")
     private val LEVEL = listOf("jacina", "jacinu", "glasnoca", "glasnocu", "zvuk", "na")
 
@@ -63,6 +67,8 @@ object VoiceCommands {
 
         // Station names first: "pusti naxi", "naxi", "prebaci na play".
         STATIONS.entries.firstOrNull { (_, names) -> has(names) }?.let { return VoiceCommand.PlayStation(it.key) }
+        // "pročitaj vesti", "vesti", "šta ima novo": before "pusti" (pusti vesti) and "stop".
+        if (has(NEWS) || t.contains(" sta ima novo ")) return VoiceCommand.News
         if (has(PAUSE)) return VoiceCommand.Pause
         if (has(NEXT)) return VoiceCommand.NextStation
 

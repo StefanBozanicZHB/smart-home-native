@@ -50,6 +50,7 @@ fun WallHost(activity: Activity, darkTheme: Boolean, lastTouchMs: LongState) {
     val reporter: TabletReporter = koinInject()
     val radio: RadioPlayer = koinInject()
     val voice: VoiceControl = koinInject()
+    val news: zhb.company.smart_home.data.wall.NewsReader = koinInject()
     var showApp by rememberSaveable { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
@@ -77,6 +78,7 @@ fun WallHost(activity: Activity, darkTheme: Boolean, lastTouchMs: LongState) {
         controller.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
             voice.release()
+            news.release()
             radio.release() // the radio belongs to the wall: off with it
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

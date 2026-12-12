@@ -10,7 +10,7 @@ import zhb.company.smart_home.domain.node.string
 /**
  * Radio commands for the wall tablet over MQTT, in the nodes' API style: `tablet1/radio/set` with
  * `{"action":"play","station":"naxi","id":"..."}` (also `pause`, `resume`, `next`,
- * `volume` with `steps` or `level`), answered on `tablet1/result` with
+ * `volume` with `steps` or `level`, `news`), answered on `tablet1/result` with
  * `{"cmd":"radio/set","id":"...","ok":true}`.
  */
 object RadioCommandJson {
@@ -33,6 +33,7 @@ object RadioCommandJson {
                 put("action", "volume")
                 put("level", command.level)
             }
+            VoiceCommand.News -> put("action", "news")
         }
         put("id", id)
     }.toString()
@@ -46,6 +47,7 @@ object RadioCommandJson {
             "resume" -> VoiceCommand.Resume
             "pause" -> VoiceCommand.Pause
             "next" -> VoiceCommand.NextStation
+            "news" -> VoiceCommand.News
             "volume" -> o.int("level")?.let { VoiceCommand.SetVolume(it) } ?: o.int("steps")?.let { VoiceCommand.ChangeVolume(it) }
             else -> null
         }
