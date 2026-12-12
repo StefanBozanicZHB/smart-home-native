@@ -60,6 +60,9 @@ class SettingsViewModel(
 
     fun cancelPhonePairing() = doorKey.cancelPairing()
 
+    /** The name this phone was paired with, null if it never was. */
+    fun doorKeyName(): String? = doorKey.pairedName()
+
     /** Forgets the key on this phone and asks Node 3 to remove it (best effort: without the key it is useless). */
     fun removePhoneKey() {
         val id = doorKey.phoneIdHex()

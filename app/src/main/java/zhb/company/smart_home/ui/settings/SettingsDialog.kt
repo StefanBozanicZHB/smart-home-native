@@ -198,7 +198,9 @@ private fun DoorKeySetting(viewModel: SettingsViewModel) {
         nfcOn = NfcAdapter.getDefaultAdapter(context)?.isEnabled == true
         onPauseOrDispose {}
     }
-    var name by remember { mutableStateOf(Build.MODEL.orEmpty()) }
+    // The name it was paired with; the device model only before the first pairing.
+    val pairedName = remember(paired, pairing) { viewModel.doorKeyName() }
+    var name by remember(pairedName) { mutableStateOf(pairedName ?: Build.MODEL.orEmpty()) }
 
     Text(
         stringResource(R.string.settings_door_key),
@@ -206,7 +208,11 @@ private fun DoorKeySetting(viewModel: SettingsViewModel) {
         modifier = Modifier.padding(top = 16.dp),
     )
     Text(
-        stringResource(if (paired) R.string.settings_door_key_paired else R.string.settings_door_key_hint),
+        when {
+            paired && pairedName != null -> stringResource(R.string.settings_door_key_paired_as, pairedName)
+            paired -> stringResource(R.string.settings_door_key_paired)
+            else -> stringResource(R.string.settings_door_key_hint)
+        },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

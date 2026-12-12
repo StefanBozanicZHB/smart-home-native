@@ -46,6 +46,9 @@ class DoorPhoneKey(context: Context) : DoorKeyProtocol.Keys {
 
     fun phoneIdHex(): String? = prefs.getString(KEY_ID, null)
 
+    /** The name this phone was paired with (shown in the door's access log), null if never paired. */
+    fun pairedName(): String? = prefs.getString(KEY_NAME, null)
+
     /** Starts pairing: a new key waits in memory until the phone is held to the reader. */
     fun startPairing(name: String, nowMs: Long = System.currentTimeMillis()) {
         val id = phoneId() ?: ByteArray(DoorKeyProtocol.ID_LEN).also {
@@ -87,7 +90,7 @@ class DoorPhoneKey(context: Context) : DoorKeyProtocol.Keys {
                 KeyStore.SecretKeyEntry(SecretKeySpec(o.key, KeyProperties.KEY_ALGORITHM_HMAC_SHA256)),
                 KeyProtection.Builder(KeyProperties.PURPOSE_SIGN).build(),
             )
-            prefs.edit().putBoolean(KEY_PAIRED, true).apply()
+            prefs.edit().putBoolean(KEY_PAIRED, true).putString(KEY_NAME, o.name).apply()
             paired.value = true
             pairingState.value = Pairing.Done
             // A copy for the answer: the protocol wipes it after use.
@@ -111,7 +114,7 @@ class DoorPhoneKey(context: Context) : DoorKeyProtocol.Keys {
     /** Forgets the key on this phone (the node is told separately). */
     fun forget() {
         runCatching { keyStore().deleteEntry(ALIAS) }
-        prefs.edit().putBoolean(KEY_PAIRED, false).apply()
+        prefs.edit().putBoolean(KEY_PAIRED, false).remove(KEY_NAME).apply()
         paired.value = false
         cancelPairing()
     }
@@ -125,6 +128,7 @@ class DoorPhoneKey(context: Context) : DoorKeyProtocol.Keys {
         private const val PREFS = "door_phone_key"
         private const val KEY_ID = "phone_id"
         private const val KEY_PAIRED = "paired"
+        private const val KEY_NAME = "name"
         private const val KEYSTORE = "AndroidKeyStore"
         private const val ALIAS = "zhb_front_door_key"
 

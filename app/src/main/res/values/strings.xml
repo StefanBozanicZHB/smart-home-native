@@ -400,6 +400,7 @@
     <string name="settings_door_key">Telefon kao ključ</string>
     <string name="settings_door_key_hint">Otključaj ulazna vrata prinošenjem telefona čitaču, kao karticom. Dovoljno je da ekran bude upaljen, i na zaključanom telefonu.</string>
     <string name="settings_door_key_paired">Ovaj telefon otvara ulazna vrata.</string>
+    <string name="settings_door_key_paired_as">Ovaj telefon otvara ulazna vrata, u evidenciji kao „%1$s“.</string>
     <string name="settings_door_key_not_paired">Ovaj telefon još nije uparen sa vratima.</string>
     <string name="settings_door_key_name">Ime u evidenciji ulazaka</string>
     <string name="settings_door_key_pair">Upari telefon</string>
