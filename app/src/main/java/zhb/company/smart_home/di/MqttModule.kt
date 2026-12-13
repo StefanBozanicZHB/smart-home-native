@@ -32,6 +32,7 @@ import zhb.company.smart_home.data.wall.RadioRemote
 import zhb.company.smart_home.data.wall.NewsReader
 import zhb.company.smart_home.data.wall.VoiceControl
 import zhb.company.smart_home.data.wall.WallAlerts
+import zhb.company.smart_home.data.wall.WeatherAlerts
 import zhb.company.smart_home.data.wall.WallActions
 import zhb.company.smart_home.data.wall.TabletReporter
 import zhb.company.smart_home.data.wall.WallMode
@@ -81,6 +82,8 @@ val mqttModule = module {
     single { RadioPlayer(androidContext()) }
     // Pop-ups on the wall; listens from the start so no live event is missed.
     single(createdAtStart = true) { WallAlerts(mqtt = get(), scope = get(named(APP_SCOPE))) }
+    // Rain and frost pop-ups from the forecast.
+    single(createdAtStart = true) { WeatherAlerts(weather = get(), node1 = get(), alerts = get(), scope = get(named(APP_SCOPE))) }
     single { NewsReader(androidContext(), httpClient = get(), radio = get(), scope = get(named(APP_SCOPE))) }
     single { WallActions(radio = get(), news = get()) }
     single { VoiceControl(androidContext(), radio = get(), actions = get()) }

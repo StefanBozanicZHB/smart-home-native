@@ -42,6 +42,9 @@ import zhb.company.smart_home.domain.wall.Forecast
 import zhb.company.smart_home.domain.wall.OutdoorNow
 import zhb.company.smart_home.domain.wall.SunTimes
 import zhb.company.smart_home.domain.wall.WeatherKind
+import zhb.company.smart_home.domain.wall.FrostNotice
+import zhb.company.smart_home.domain.wall.RainNotice
+import zhb.company.smart_home.domain.wall.WeatherWarnings
 import zhb.company.smart_home.domain.wall.HeatingDay
 import zhb.company.smart_home.domain.wall.HeatingToday
 import zhb.company.smart_home.ui.format.Readings
@@ -98,6 +101,10 @@ data class WallState(
     val air: AirQuality? = null,
     /** Walk, run, bike: green, yellow or red now, with the main reason. */
     val activities: List<ActivityAdvice> = emptyList(),
+    /** Rain or snow now or within the hour (15 minute forecast). */
+    val rain: RainNotice? = null,
+    /** Frost tonight, in the evening and at night only. */
+    val frost: FrostNotice? = null,
 )
 
 /** Everything on the wall screen, refreshed by the house state and once a minute. */
@@ -200,6 +207,8 @@ class WallViewModel(
             problem = x.problem,
             air = x.air,
             activities = activities(home, x.forecast, x.air, now),
+            rain = x.forecast?.let { WeatherWarnings.rain(it, now) },
+            frost = x.forecast?.let { WeatherWarnings.frost(it, now, zone) },
         )
     }
         // Built off the main thread: every house update (MQTT) recomputes it, and the tablet is slow.

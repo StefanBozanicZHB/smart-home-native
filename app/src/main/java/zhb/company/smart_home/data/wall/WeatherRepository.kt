@@ -80,7 +80,8 @@ class WeatherRepository(
     private fun read(file: File): String? = runCatching { file.readText() }.getOrNull()
 
     companion object {
-        const val REFRESH_MS = 30 * 60_000L
+        /** Every 15 minutes, so "rain in 25 min" stays close to the latest forecast run. */
+        const val REFRESH_MS = 15 * 60_000L
 
         /** After a failure, the next try comes this much later. */
         const val RETRY_MS = 5 * 60_000L

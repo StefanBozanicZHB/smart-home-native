@@ -27,6 +27,8 @@ import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.Umbrella
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.Mic
@@ -93,6 +95,8 @@ import zhb.company.smart_home.domain.wall.AirQuality
 import zhb.company.smart_home.domain.wall.Fitness
 import zhb.company.smart_home.domain.wall.Forecast
 import zhb.company.smart_home.domain.wall.MoonPhase
+import zhb.company.smart_home.domain.wall.FrostNotice
+import zhb.company.smart_home.domain.wall.RainNotice
 import zhb.company.smart_home.domain.wall.MoonPhaseName
 import zhb.company.smart_home.domain.wall.MoonTimes
 import zhb.company.smart_home.domain.wall.SunTimes
@@ -117,7 +121,7 @@ fun WallScreen(darkTheme: Boolean, night: Boolean, onOpenApp: () -> Unit, viewMo
             Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(5f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ClockPanel()
-                    WeatherPanel(state.forecast, state.outdoor, state.nowMs, state.air, state.activities, Modifier.weight(1f))
+                    WeatherPanel(state.forecast, state.outdoor, state.nowMs, state.air, state.activities, state.rain, state.frost, Modifier.weight(1f))
                 }
                 Column(Modifier.weight(6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     RoomsPanel(state.rooms)
@@ -297,6 +301,8 @@ private fun WeatherPanel(
     nowMs: Long,
     air: AirQuality?,
     activities: List<ActivityAdvice>,
+    rain: RainNotice?,
+    frost: FrostNotice?,
     modifier: Modifier,
 ) {
     val c = LocalWallColors.current
@@ -323,10 +329,13 @@ private fun WeatherPanel(
             Column(Modifier.weight(1f)) {
                 forecast?.currentKind?.let { Text(weatherText(it), color = c.fg, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 val parts = buildList {
+                    // Only an old reading is worth a word; a fresh one needs no label.
                     if (outdoor.staleSinceMs != null) add(stringResource(R.string.wall_measured_stale, hm(outdoor.staleSinceMs)))
-                    else if (measured) add(stringResource(R.string.wall_measured))
                 }
-                Text(parts.joinToString(" · "), color = c.muted, fontSize = 12.sp, maxLines = 2)
+                if (parts.isNotEmpty()) Text(parts.joinToString(" · "), color = c.muted, fontSize = 12.sp, maxLines = 2)
+                // Rain within the hour and frost tonight, in the cool colour (a hard frost stands out).
+                rain?.let { Text(rainText(it), color = c.cool, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                frost?.let { Text(frostText(it), color = if (it.hard) c.accent else c.cool, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 // Only when the forecast could not be refreshed for a while.
                 forecastAge?.let { Text(stringResource(R.string.wall_forecast_old, it / 3_600_000), color = c.accent, fontSize = 12.sp, maxLines = 1) }
             }
@@ -650,10 +659,10 @@ private fun SmallCentered(text: String) {
     )
 }
 
-/** "1 h 5 min", "45 min". */
+/** "1 h 5 min", "45 min"; a number never parts from its unit at a line break. */
 private fun untilText(ms: Long): String {
     val minutes = (ms + 59_999) / 60_000
-    return if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
+    return if (minutes >= 60) "${minutes / 60}\u00A0h ${minutes % 60}\u00A0min" else "$minutes\u00A0min"
 }
 
 // ---------------------------------------------------------------- right: heating
@@ -940,6 +949,20 @@ private fun AlertsOverlay(modifier: Modifier, alerts: WallAlerts = koinInject())
     }
 }
 
+/** "Kiša za 25 min", "Kiša počinje", "Kiša još 40 min", "Pada sneg". Short: it shares the row with the wind. */
+@Composable
+private fun rainText(r: RainNotice): String = when (r) {
+    is RainNotice.Soon ->
+        if (r.inMs < 5 * 60_000L) stringResource(if (r.snow) R.string.wall_snow_starting else R.string.wall_rain_starting)
+        else stringResource(if (r.snow) R.string.wall_snow_soon else R.string.wall_rain_soon, untilText(r.inMs))
+    is RainNotice.Now -> r.stopsInMs?.let { stringResource(if (r.snow) R.string.wall_snow_left else R.string.wall_rain_left, untilText(it)) }
+        ?: stringResource(if (r.snow) R.string.wall_snow_now else R.string.wall_rain_now)
+}
+
+/** "Noćas mraz, do -4°" (whole degrees: a forecast is not that precise). */
+@Composable
+private fun frostText(f: FrostNotice): String = stringResource(R.string.wall_frost_tonight, Math.round(f.minTemperature).toString())
+
 @Composable
 private fun AlertCard(a: WallAlert, onDismiss: () -> Unit) {
     val c = LocalWallColors.current
@@ -949,6 +972,8 @@ private fun AlertCard(a: WallAlert, onDismiss: () -> Unit) {
         is WallAlert.HeatingSafeMode -> c.warm to Icons.Outlined.LocalFireDepartment
         is WallAlert.NodeOffline -> c.accent to Icons.Outlined.WifiOff
         is WallAlert.NodeBack -> c.ok to Icons.Outlined.Wifi
+        is WallAlert.RainSoon -> c.cool to if (a.snow) Icons.Outlined.AcUnit else Icons.Outlined.Umbrella
+        is WallAlert.Frost -> (if (a.hard) c.accent else c.cool) to Icons.Outlined.AcUnit
     }
     val title = when (a) {
         is WallAlert.DoorOpened -> stringResource(R.string.wall_alert_door_opened)
@@ -956,6 +981,8 @@ private fun AlertCard(a: WallAlert, onDismiss: () -> Unit) {
         is WallAlert.HeatingSafeMode -> stringResource(R.string.wall_alert_safe_mode)
         is WallAlert.NodeOffline -> stringResource(R.string.wall_alert_node_offline, a.label)
         is WallAlert.NodeBack -> stringResource(R.string.wall_alert_node_back, a.label)
+        is WallAlert.RainSoon -> rainText(RainNotice.Soon(a.inMs, a.snow))
+        is WallAlert.Frost -> frostText(FrostNotice(a.minTemperature, a.lowAtMs, firstFrost = false, hard = a.hard))
     }
     val detail = when (a) {
         is WallAlert.DoorOpened -> when (a.method) {
@@ -969,6 +996,11 @@ private fun AlertCard(a: WallAlert, onDismiss: () -> Unit) {
         is WallAlert.HeatingSafeMode -> zhb.company.smart_home.ui.heating.safeModeText(a.reason)
         is WallAlert.NodeOffline -> stringResource(R.string.wall_alert_node_offline_detail)
         is WallAlert.NodeBack -> null
+        is WallAlert.RainSoon -> if (a.skipWatering) stringResource(R.string.wall_alert_rain_watering) else null
+        is WallAlert.Frost -> stringResource(
+            if (a.hard) R.string.wall_alert_frost_hard else R.string.wall_alert_frost_first,
+            hm(a.lowAtMs),
+        )
     }
     Row(
         Modifier

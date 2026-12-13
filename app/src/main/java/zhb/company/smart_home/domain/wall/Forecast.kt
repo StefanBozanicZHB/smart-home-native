@@ -16,6 +16,9 @@ enum class WeatherKind { CLEAR, PARTLY, CLOUDY, FOG, DRIZZLE, RAIN, SHOWERS, SNO
 
 data class HourForecast(val atMs: Long, val temperature: Double, val precipitationMm: Double, val kind: WeatherKind)
 
+/** Precipitation in the 15 minutes that end at [endMs] (Open-Meteo sums the preceding interval). */
+data class QuarterForecast(val endMs: Long, val precipitationMm: Double, val snowfallCm: Double)
+
 data class DayForecast(val date: LocalDate, val kind: WeatherKind, val max: Double, val min: Double, val precipitationMm: Double)
 
 /** One Open-Meteo answer: now, the next hours and the coming days. */
@@ -29,6 +32,8 @@ data class Forecast(
     val windGustsKmh: Double? = null,
     val hours: List<HourForecast>,
     val days: List<DayForecast>,
+    /** The next few hours in 15 minute steps, for "rain in 25 min"; empty when not sent. */
+    val quarters: List<QuarterForecast> = emptyList(),
 ) {
     /** The [count] hours starting with the one that contains [nowMs]. */
     fun nextHours(nowMs: Long, count: Int = 12): List<HourForecast> =
@@ -53,7 +58,9 @@ object OpenMeteo {
             "&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
             "&hourly=temperature_2m,precipitation,weather_code" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum" +
-            "&timezone=auto&timeformat=unixtime&forecast_days=6"
+            "&minutely_15=precipitation,snowfall&forecast_minutely_15=12" +
+            // Yesterday too, so tonight's frost can be compared with last night's.
+            "&past_days=1&timezone=auto&timeformat=unixtime&forecast_days=6"
 
     fun parse(text: String, fetchedMs: Long, zone: ZoneId = ZoneId.systemDefault()): Forecast? {
         val o = parseJsonObject(text) ?: return null
@@ -87,6 +94,14 @@ object OpenMeteo {
                 precipitationMm = dRain.getOrNull(i) ?: 0.0,
             )
         }
+        val quarterly = o["minutely_15"] as? JsonObject
+        val qTimes = quarterly?.longs("time").orEmpty()
+        val qRain = quarterly?.doubles("precipitation").orEmpty()
+        val qSnow = quarterly?.doubles("snowfall").orEmpty()
+        val quarters = qTimes.indices.mapNotNull { i ->
+            val t = qTimes[i] ?: return@mapNotNull null
+            QuarterForecast(t * 1000, qRain.getOrNull(i) ?: return@mapNotNull null, qSnow.getOrNull(i) ?: 0.0)
+        }
         if (hours.isEmpty() || days.isEmpty()) return null
         return Forecast(
             fetchedMs = fetchedMs,
@@ -97,6 +112,7 @@ object OpenMeteo {
             windGustsKmh = (current?.get("wind_gusts_10m") as? JsonPrimitive)?.doubleOrNull,
             hours = hours,
             days = days,
+            quarters = quarters,
         )
     }
 

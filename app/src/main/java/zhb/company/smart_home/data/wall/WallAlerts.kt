@@ -35,6 +35,12 @@ sealed interface WallAlert {
     data class NodeOffline(override val id: Long, override val atMs: Long, val label: String) : WallAlert
 
     data class NodeBack(override val id: Long, override val atMs: Long, val label: String) : WallAlert
+
+    /** Rain (or snow) starts in [inMs]; [skipWatering] when the sprinklers run now or within a few hours. */
+    data class RainSoon(override val id: Long, override val atMs: Long, val inMs: Long, val snow: Boolean, val skipWatering: Boolean) : WallAlert
+
+    /** Frost tonight down to [minTemperature] at [lowAtMs] ([hard]: a strong one). */
+    data class Frost(override val id: Long, override val atMs: Long, val minTemperature: Double, val lowAtMs: Long, val hard: Boolean) : WallAlert
 }
 
 /**
@@ -68,6 +74,9 @@ class WallAlerts(
                 .collect(::onNodes)
         }
     }
+
+    /** Shows an alert made elsewhere (the weather); [make] gets the new id and the time. */
+    fun show(make: (id: Long, atMs: Long) -> WallAlert) = add(make(next(), clock()))
 
     fun dismiss(id: Long) = _alerts.update { list -> list.filterNot { it.id == id } }
 

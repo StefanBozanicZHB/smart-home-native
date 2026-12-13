@@ -689,7 +689,6 @@
     <string name="wall_forecast_source">Open-Meteo.com</string>
     <string name="wall_forecast_old">prognoza stara %1$d h</string>
     <string name="wall_forecast_none">Prognoza još nije stigla.</string>
-    <string name="wall_measured">izmereno</string>
     <string name="wall_measured_stale">izmereno u %1$s</string>
     <string name="wall_wind_label">vetar</string>
     <string name="wall_wind_gusts">udari do %1$d km/h</string>
@@ -793,6 +792,18 @@
     <string name="wall_news_none">Na stranici RTS-a nema vesti (promenjena stranica?).</string>
     <string name="wall_news_network">RTS se ne javlja, proveri internet.</string>
     <string name="news_intro">Вести Радио-телевизије Србије.</string>
+    <string name="wall_rain_soon">Kiša za %1$s</string>
+    <string name="wall_snow_soon">Sneg za %1$s</string>
+    <string name="wall_rain_starting">Kiša počinje</string>
+    <string name="wall_snow_starting">Sneg počinje</string>
+    <string name="wall_rain_now">Pada kiša</string>
+    <string name="wall_snow_now">Pada sneg</string>
+    <string name="wall_rain_left">Kiša još %1$s</string>
+    <string name="wall_snow_left">Sneg još %1$s</string>
+    <string name="wall_frost_tonight">Noćas mraz, do %1$s°</string>
+    <string name="wall_alert_rain_watering">Zalivanje uskoro: može da se preskoči.</string>
+    <string name="wall_alert_frost_first">Prvi mraz posle toplijih noći, najhladnije oko %1$s. Zaštiti biljke i vodu u dvorištu.</string>
+    <string name="wall_alert_frost_hard">Jak mraz, najhladnije oko %1$s. Proveri vodu u dvorištu i bazen.</string>
     <string name="wall_alert_door_opened">Ulazna vrata otvorena</string>
     <string name="wall_alert_door_denied">Nepoznata kartica na ulaznim vratima</string>
     <string name="wall_alert_door_denied_phone">Nepoznat telefon na ulaznim vratima</string>
