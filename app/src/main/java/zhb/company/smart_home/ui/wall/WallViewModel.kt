@@ -18,6 +18,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import zhb.company.smart_home.data.garden.Node1Repository
 import zhb.company.smart_home.data.garden.Node2Repository
+import zhb.company.smart_home.data.garden.Node6Repository
 import zhb.company.smart_home.data.heating.Node5Repository
 import zhb.company.smart_home.data.history.HistoryDoc
 import zhb.company.smart_home.data.history.HistoryPeriod
@@ -74,6 +75,8 @@ data class WallYard(
     val poolStaleSinceMs: Long?,
     /** Sprinklers (Node 1): a run is going on now. */
     val wateringNow: Boolean,
+    /** Pool pump (Node 6) running. */
+    val poolPump: Boolean = false,
     /** Automatic watering switched off, or paused (e.g. after rain). */
     val wateringOff: Boolean,
     val wateringPaused: Boolean,
@@ -103,6 +106,7 @@ class WallViewModel(
     node1: Node1Repository,
     node2: Node2Repository,
     node5: Node5Repository,
+    node6: Node6Repository,
     weather: WeatherRepository,
     reporter: TabletReporter,
     wallMode: WallMode,
@@ -133,7 +137,7 @@ class WallViewModel(
     }
 
     private val house = combine(mqtt.state, mqtt.connectionState, node5.snapshot, minute) { s, c, h, now -> Quad(s, c, h, now) }
-    private val yard = combine(node1.snapshot, node2.state) { n1, n2 -> n1 to n2 }
+    private val yard = combine(node1.snapshot, node2.state, node6.state) { n1, n2, n6 -> Triple(n1, n2, n6) }
     private val extras = combine(
         combine(weather.forecast, weather.air) { f, a -> f to a },
         reporter.battery, wallMode.problem, day, combine(month, monthLoaded) { m, l -> m to l },
@@ -141,7 +145,7 @@ class WallViewModel(
         Extras(fa.first, b, p, d, m.first, m.second, fa.second)
     }
 
-    val state: StateFlow<WallState> = combine(house, yard, extras) { (home, conn, heat, now), (n1, n2), x ->
+    val state: StateFlow<WallState> = combine(house, yard, extras) { (home, conn, heat, now), (n1, n2, n6), x ->
         val connected = conn is MqttConnectionState.Connected
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
@@ -182,6 +186,7 @@ class WallViewModel(
                 poolTemperature = Readings.temperature(home.temperaturePool),
                 poolStaleSinceMs = home.staleSince(Reading.POOL_TEMPERATURE),
                 wateringNow = n1.state?.run != null,
+                poolPump = n6?.pump == true,
                 wateringOff = n1.state?.auto == false,
                 wateringPaused = n1.state?.paused == true,
                 nextWatering = n1.state?.next,

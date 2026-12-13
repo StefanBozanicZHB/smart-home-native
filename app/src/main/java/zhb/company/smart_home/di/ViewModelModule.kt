@@ -45,7 +45,7 @@ val viewModelModule = module {
     viewModel { params -> ReportDetailViewModel(params.get(), get()) }
     viewModel {
         WallViewModel(
-            mqtt = get(), node1 = get(), node2 = get(), node5 = get(),
+            mqtt = get(), node1 = get(), node2 = get(), node5 = get(), node6 = get(),
             weather = get(), reporter = get(), wallMode = get(), history = get(),
         )
     }

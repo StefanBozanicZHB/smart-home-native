@@ -131,6 +131,8 @@ fun WallScreen(darkTheme: Boolean, night: Boolean, onOpenApp: () -> Unit, viewMo
                             yardLights = state.yard?.let { it.neonOn || it.lampOn } == true,
                             heating = state.heating?.status is HeatPumpStatus.Running,
                             fountain = state.yard?.fountainOn == true,
+                            poolPump = state.yard?.poolPump == true,
+                            sprinklers = state.yard?.wateringNow == true,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
@@ -511,8 +513,17 @@ private fun humidityComfort(humidity: String): Pair<Int, Color>? {
 
 /** Sunrise and sunset large, the day length, and how long until the next one. Updated every minute. */
 @Composable
-private fun SunPanel(yardLights: Boolean, heating: Boolean, fountain: Boolean, modifier: Modifier) {
+private fun SunPanel(
+    yardLights: Boolean,
+    heating: Boolean,
+    fountain: Boolean,
+    poolPump: Boolean,
+    sprinklers: Boolean,
+    modifier: Modifier,
+    radio: RadioPlayer = koinInject(),
+) {
     val c = LocalWallColors.current
+    val radioPlaying = radio.state.collectAsStateWithLifecycle().value.playing
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -548,6 +559,9 @@ private fun SunPanel(yardLights: Boolean, heating: Boolean, fountain: Boolean, m
         yardLights = yardLights,
         heating = heating,
         fountain = fountain,
+        radio = radioPlaying,
+        poolPump = poolPump,
+        sprinklers = sprinklers,
     )
     Panel(modifier, padding = 12) {
         Head(stringResource(R.string.wall_sun)) {

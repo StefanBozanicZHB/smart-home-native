@@ -286,6 +286,12 @@ data class SkyScene(
     val heating: Boolean,
     /** The fountain pump runs (Node 1): a fountain splashes next to the house. */
     val fountain: Boolean,
+    /** The wall radio plays: a note next to the house. */
+    val radio: Boolean = false,
+    /** The pool pump runs (Node 6): waves in the pool. */
+    val poolPump: Boolean = false,
+    /** The sprinklers water (Node 1): drops over the grass. */
+    val sprinklers: Boolean = false,
 )
 
 /**
@@ -294,7 +300,8 @@ data class SkyScene(
  * (left) to the set (right) of the sun by day or the Moon at night. The part already travelled is
  * coloured and the body sits where it is now; by day a Moon that is up shows faintly on the same arc.
  * The house shows what the house is doing: a lit window at night, smoke while the heat pump runs, a
- * glowing lamp when the yard lights are on, and a fountain while the fountain runs.
+ * glowing lamp when the yard lights are on, a fountain while the fountain runs, a note while the
+ * radio plays, waves in the pool while its pump runs and drops while the sprinklers water.
  */
 @Composable
 fun SkyArc(scene: SkyScene, modifier: Modifier) {
@@ -353,6 +360,16 @@ fun SkyArc(scene: SkyScene, modifier: Modifier) {
             val lampTop = horizonY - 24 * u
             val fx = cx - hw * 0.5f - 22 * u
             val basin = androidx.compose.ui.geometry.Rect(fx - 12 * u, horizonY - 7 * u, fx + 12 * u, horizonY + 7 * u)
+            // Pool to the far right (always there, waves while the pump runs); sprinkler to the far left.
+            val pool = androidx.compose.ui.geometry.Rect(lampX + 12 * u, horizonY - 5 * u, lampX + 40 * u, horizonY)
+            val sx = fx - 30 * u
+            val spray = Path().apply {
+                moveTo(sx - 13 * u, horizonY - 2 * u)
+                quadraticTo(sx, horizonY - 20 * u, sx + 13 * u, horizonY - 2 * u)
+            }
+            // A note between the roof and the fountain while the radio plays.
+            val noteX = cx - hw * 0.62f - 6 * u
+            val noteY = roofTop + 10 * u
             val jet = Path().apply {
                 moveTo(fx, horizonY - 5 * u)
                 lineTo(fx, horizonY - 20 * u)
@@ -409,6 +426,34 @@ fun SkyArc(scene: SkyScene, modifier: Modifier) {
                     drawPath(jet, c.cool, style = Stroke(2f * u, cap = StrokeCap.Round))
                     drawCircle(c.cool, 1.6f * u, Offset(fx - 6 * u, horizonY - 26 * u))
                     drawCircle(c.cool, 1.6f * u, Offset(fx + 6 * u, horizonY - 25 * u))
+                }
+
+                // Pool: a basin in the ground; two little waves while the pump runs.
+                drawRoundRect(c.cool.copy(alpha = 0.35f), pool.topLeft, pool.size, androidx.compose.ui.geometry.CornerRadius(2 * u))
+                if (scene.poolPump) {
+                    for (k in 0..1) {
+                        val wy = pool.top + (1.5f + k * 2f) * u
+                        val wave = Path().apply {
+                            moveTo(pool.left + 3 * u, wy)
+                            quadraticTo(pool.left + 8 * u, wy - 2.5f * u, pool.left + 13 * u, wy)
+                            quadraticTo(pool.left + 18 * u, wy + 2.5f * u, pool.left + 23 * u, wy)
+                        }
+                        drawPath(wave, c.cool, style = Stroke(1.4f * u, cap = StrokeCap.Round))
+                    }
+                }
+
+                // Sprinkler: a head in the grass and an arc of drops while it waters.
+                if (scene.sprinklers) {
+                    drawRect(c.muted, Offset(sx - 1.5f * u, horizonY - 4 * u), Size(3 * u, 4 * u))
+                    drawPath(spray, c.cool.copy(alpha = 0.5f), style = Stroke(1.2f * u, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(1.5f * u, 3 * u))))
+                    listOf(-9f to -9f, -3f to -14f, 4f to -13f, 10f to -8f).forEach { (dx, dy) -> drawCircle(c.cool, 1.4f * u, Offset(sx + dx * u, horizonY + dy * u)) }
+                }
+
+                // Radio: a quaver (head, stem, flag) next to the roof.
+                if (scene.radio) {
+                    drawOval(c.accent, Offset(noteX - 4 * u, noteY - 2.5f * u), Size(5.5f * u, 4 * u))
+                    drawLine(c.accent, Offset(noteX + 1.2f * u, noteY), Offset(noteX + 1.2f * u, noteY - 12 * u), 1.4f * u)
+                    drawLine(c.accent, Offset(noteX + 1.2f * u, noteY - 12 * u), Offset(noteX + 5.5f * u, noteY - 8 * u), 1.4f * u, StrokeCap.Round)
                 }
 
                 if (scene.main.riseMs != null) drawCircle(if (scene.night) c.fg else c.accent, 3 * u, Offset(left, horizonY))
