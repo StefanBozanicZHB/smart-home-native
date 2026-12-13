@@ -14,6 +14,11 @@ class RadioCommandJsonTest {
         VoiceCommand.ChangeVolume(-2),
         VoiceCommand.SetVolume(8),
         VoiceCommand.News,
+        VoiceCommand.Light(on = true),
+        VoiceCommand.Light(on = false),
+        VoiceCommand.LightColor(StripColor.BLUE),
+        VoiceCommand.LightColor(StripColor.WARM_WHITE),
+        VoiceCommand.LightEffect,
     )
 
     @Test

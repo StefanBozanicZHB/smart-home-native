@@ -54,6 +54,7 @@ class RadioCommandServer(
                 val ok = command != null && actions.execute(command)
                 val error = when {
                     command == null -> "bad_command"
+                    !ok && (command is VoiceCommand.Light || command is VoiceCommand.LightColor || command == VoiceCommand.LightEffect) -> "no_bluetooth"
                     !ok -> "unknown_station"
                     else -> null
                 }

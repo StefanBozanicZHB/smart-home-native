@@ -780,7 +780,7 @@
     <string name="wall_voice_unavailable">Prepoznavanje govora nije dostupno.</string>
     <string name="radio_voice_name">Radio glasom</string>
     <string name="radio_voice_description">Glasovna komanda za radio na zidnom tabletu</string>
-    <string name="radio_voice_prompt">Radio na tabletu: npr. „pusti Naxi“, „pusti klasiku“, „tiše“, „pauza“</string>
+    <string name="radio_voice_prompt">Tablet: npr. „pusti Naxi“, „tiše“, „upali svetlo“, „plavo svetlo“, „šareno svetlo“</string>
     <string name="radio_voice_not_understood">Nisam razumeo: „%1$s“</string>
     <string name="radio_voice_done">Tablet: „%1$s“ ✓</string>
     <string name="radio_voice_rejected">Tablet nije prihvatio komandu.</string>

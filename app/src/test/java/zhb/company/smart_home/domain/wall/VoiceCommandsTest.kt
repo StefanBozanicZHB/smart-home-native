@@ -75,4 +75,37 @@ class VoiceCommandsTest {
     fun `the first understood alternative wins`() {
         assertEquals(PlayStation("naxi"), VoiceCommands.parse(listOf("kakvo vreme", "pusti naxi", "pauza")))
     }
+
+    @Test
+    fun `the LED strip on and off, without touching the radio`() {
+        assertEquals(VoiceCommand.Light(on = true), p("Upali svetlo"))
+        assertEquals(VoiceCommand.Light(on = true), p("uključi LED traku"))
+        assertEquals(VoiceCommand.Light(on = true), p("упали светло"))
+        assertEquals(VoiceCommand.Light(on = true), p("pali lampice"))
+        assertEquals(VoiceCommand.Light(on = false), p("Ugasi svetlo"))
+        assertEquals(VoiceCommand.Light(on = false), p("isključi traku"))
+        assertEquals(VoiceCommand.Light(on = false), p("угаси светла"))
+        // Without a light word these stay radio commands.
+        assertEquals(Pause, p("ugasi"))
+        assertEquals(Resume, p("upali"))
+        // A light word without a verb is not a command.
+        assertNull(p("svetlo"))
+    }
+
+    @Test
+    fun `LED strip colors and the changing colors`() {
+        assertEquals(VoiceCommand.LightColor(StripColor.RED), p("crveno svetlo"))
+        assertEquals(VoiceCommand.LightColor(StripColor.BLUE), p("upali plavo svetlo"))
+        assertEquals(VoiceCommand.LightColor(StripColor.GREEN), p("промени боју у зелено"))
+        assertEquals(VoiceCommand.LightColor(StripColor.YELLOW), p("žuto svetlo"))
+        assertEquals(VoiceCommand.LightColor(StripColor.PURPLE), p("ljubičasto svetlo"))
+        assertEquals(VoiceCommand.LightColor(StripColor.WARM_WHITE), p("toplo belo svetlo"))
+        assertEquals(VoiceCommand.LightColor(StripColor.WHITE), p("belo svetlo"))
+        assertEquals(VoiceCommand.LightEffect, p("šareno svetlo"))
+        assertEquals(VoiceCommand.LightEffect, p("duga"))
+        assertEquals(VoiceCommand.LightEffect, p("neka se boje menjaju"))
+        assertEquals(VoiceCommand.Light(on = false), p("ugasi crveno svetlo"))
+        // A color without a light word is not a command.
+        assertNull(p("plavo"))
+    }
 }

@@ -26,6 +26,7 @@ import zhb.company.smart_home.data.garden.Node1Repository
 import zhb.company.smart_home.data.garden.Node2Repository
 import zhb.company.smart_home.data.garden.Node6Repository
 import zhb.company.smart_home.domain.GoodNightUseCase
+import zhb.company.smart_home.data.wall.LedStrip
 import zhb.company.smart_home.data.wall.RadioCommandServer
 import zhb.company.smart_home.data.wall.RadioPlayer
 import zhb.company.smart_home.data.wall.RadioRemote
@@ -85,7 +86,8 @@ val mqttModule = module {
     // Rain and frost pop-ups from the forecast.
     single(createdAtStart = true) { WeatherAlerts(weather = get(), node1 = get(), alerts = get(), scope = get(named(APP_SCOPE))) }
     single { NewsReader(androidContext(), httpClient = get(), radio = get(), scope = get(named(APP_SCOPE))) }
-    single { WallActions(radio = get(), news = get()) }
+    single { LedStrip(androidContext()) }
+    single { WallActions(radio = get(), news = get(), led = get()) }
     single { VoiceControl(androidContext(), radio = get(), actions = get()) }
     // Radio commands over MQTT: the tablet answers them (wall mode only), phones send them.
     single(createdAtStart = true) { RadioCommandServer(mqtt = get(), actions = get(), wallMode = get(), scope = get(named(APP_SCOPE))) }

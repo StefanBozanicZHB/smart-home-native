@@ -10,7 +10,7 @@ import zhb.company.smart_home.domain.node.string
 /**
  * Radio commands for the wall tablet over MQTT, in the nodes' API style: `tablet1/radio/set` with
  * `{"action":"play","station":"naxi","id":"..."}` (also `pause`, `resume`, `next`,
- * `volume` with `steps` or `level`, `news`), answered on `tablet1/result` with
+ * `volume` with `steps` or `level`, `news`, `light` with `on`, `color` (a [StripColor] id) or `"effect":"fade"`), answered on `tablet1/result` with
  * `{"cmd":"radio/set","id":"...","ok":true}`.
  */
 object RadioCommandJson {
@@ -34,6 +34,18 @@ object RadioCommandJson {
                 put("level", command.level)
             }
             VoiceCommand.News -> put("action", "news")
+            is VoiceCommand.Light -> {
+                put("action", "light")
+                put("on", command.on)
+            }
+            is VoiceCommand.LightColor -> {
+                put("action", "light")
+                put("color", command.color.id)
+            }
+            VoiceCommand.LightEffect -> {
+                put("action", "light")
+                put("effect", "fade")
+            }
         }
         put("id", id)
     }.toString()
@@ -48,6 +60,11 @@ object RadioCommandJson {
             "pause" -> VoiceCommand.Pause
             "next" -> VoiceCommand.NextStation
             "news" -> VoiceCommand.News
+            "light" -> when {
+                o.string("effect") == "fade" -> VoiceCommand.LightEffect
+                o.string("color") != null -> o.string("color")?.let(StripColor::byId)?.let { VoiceCommand.LightColor(it) }
+                else -> o.primitive("on")?.content?.toBooleanStrictOrNull()?.let { VoiceCommand.Light(it) }
+            }
             "volume" -> o.int("level")?.let { VoiceCommand.SetVolume(it) } ?: o.int("steps")?.let { VoiceCommand.ChangeVolume(it) }
             else -> null
         }

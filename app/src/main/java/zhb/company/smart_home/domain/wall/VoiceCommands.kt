@@ -22,6 +22,34 @@ sealed interface VoiceCommand {
 
     /** Read the RTS headlines aloud (or stop reading them). */
     data object News : VoiceCommand
+
+    /** Turn the LED strip by the tablet on or off ([zhb.company.smart_home.data.wall.LedStrip]). */
+    data class Light(val on: Boolean) : VoiceCommand
+
+    /** The LED strip in one color. */
+    data class LightColor(val color: StripColor) : VoiceCommand
+
+    /** The LED strip with its colors changing by themselves (fade). */
+    data object LightEffect : VoiceCommand
+}
+
+/** Colors the LED strip can be asked for by voice; [id] is used over MQTT. */
+enum class StripColor(val id: String, val red: Int, val green: Int, val blue: Int, internal val words: List<String>) {
+    RED("red", 255, 0, 0, listOf("crveno", "crvena", "crvenu", "crveni", "crvene")),
+    GREEN("green", 0, 255, 0, listOf("zeleno", "zelena", "zelenu", "zeleni", "zelene")),
+    BLUE("blue", 0, 0, 255, listOf("plavo", "plava", "plavu", "plavi", "plave")),
+    YELLOW("yellow", 255, 180, 0, listOf("zuto", "zuta", "zutu", "zuti", "zute")),
+    ORANGE("orange", 255, 70, 0, listOf("narandzasto", "narandzasta", "narandzastu", "narandzasti", "narancasto")),
+    PINK("pink", 255, 30, 110, listOf("roze", "pink", "ruzicasto", "ruzicasta", "ruzicastu")),
+    PURPLE("purple", 150, 0, 255, listOf("ljubicasto", "ljubicasta", "ljubicastu", "ljubicasti", "lila")),
+    CYAN("cyan", 0, 220, 220, listOf("tirkizno", "tirkizna", "tirkiznu", "svetloplavo", "cijan")),
+    // "toplo belo" before plain white: both match "belo".
+    WARM_WHITE("warm", 255, 130, 40, listOf("toplo belo", "toplo bela", "toplo belu", "toplo bijelo", "toplu", "toplo")),
+    WHITE("white", 255, 255, 255, listOf("belo", "bela", "belu", "beli", "bijelo", "bijela", "hladno belo"));
+
+    companion object {
+        fun byId(id: String): StripColor? = entries.firstOrNull { it.id == id }
+    }
 }
 
 /**
@@ -48,6 +76,20 @@ object VoiceCommands {
     private val NEXT = listOf("sledeca", "sledecu", "sledeci", "druga stanica", "drugu stanicu", "promeni stanicu", "promeni radio", "dalje")
     private val LOUDER = listOf("glasnije", "pojacaj", "jace", "pojacati")
     private val QUIETER = listOf("tise", "smanji", "utisaj", "slabije", "stisaj")
+    /** Words for the LED strip; needed so that "ugasi svetlo" does not pause the radio. */
+    private val LIGHT = listOf(
+        "svetlo", "svetla", "svetlu", "svjetlo", "trake", "traku", "traka", "led", "lead", "let traku",
+        "lampice", "lampe", "lampu", "rasveta", "rasvetu",
+    )
+    private val LIGHT_OFF = listOf("ugasi", "gasi", "pogasi", "iskljuci", "iskljucis", "ugasiti")
+    /** "promeni boju u plavo": a color word counts without a light word. */
+    private val COLOR_WORD = listOf("boja", "boju", "boji")
+    /** The strip's own changing colors (what it did out of the box). */
+    private val EFFECT = listOf(
+        "sareno", "sarena", "sarenu", "sarene", "sarenilo", "duga", "dugu", "dugine", "prelivanje", "prelivaj",
+        "preliva", "disko", "sve boje", "razne boje", "menjaj boje", "menjanje boja", "boje se menjaju", "se menjaju", "menjaju boje", "boje menjaju", "animacija", "animaciju",
+    )
+    private val LIGHT_ON = listOf("upali", "pali", "ukljuci", "ukljucis", "upaliti", "osvetli")
     private val NEWS = listOf("vesti", "vest", "novosti", "dnevnik")
     private val PLAY = listOf("pusti", "pustaj", "ukljuci", "upali", "nastavi", "sviraj", "play")
     private val LEVEL = listOf("jacina", "jacinu", "glasnoca", "glasnocu", "zvuk", "na")
@@ -65,7 +107,17 @@ object VoiceCommands {
         if (t.isBlank()) return null
         fun has(words: List<String>) = words.any { t.contains(" $it ") }
 
-        // Station names first: "pusti naxi", "naxi", "prebaci na play".
+        // The LED strip first: "ugasi svetlo" must not pause the radio. A light word without a verb is not a command.
+        val color = StripColor.entries.firstOrNull { has(it.words) }
+        if (has(LIGHT) || has(COLOR_WORD)) {
+            if (has(LIGHT_OFF)) return VoiceCommand.Light(on = false)
+            if (has(EFFECT)) return VoiceCommand.LightEffect
+            if (color != null) return VoiceCommand.LightColor(color)
+            if (has(LIGHT_ON)) return VoiceCommand.Light(on = true)
+        }
+        // "šareno", "duga", "prelivanje" alone: the changing colors.
+        if (has(EFFECT)) return VoiceCommand.LightEffect
+        // Station names next: "pusti naxi", "naxi", "prebaci na play".
         STATIONS.entries.firstOrNull { (_, names) -> has(names) }?.let { return VoiceCommand.PlayStation(it.key) }
         // "pročitaj vesti", "vesti", "šta ima novo": before "pusti" (pusti vesti) and "stop".
         if (has(NEWS) || t.contains(" sta ima novo ")) return VoiceCommand.News

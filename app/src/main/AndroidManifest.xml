@@ -14,11 +14,18 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Wall display mode: voice commands for the radio (asked the first time the microphone is tapped). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Wall display mode: the LED strip by the tablet (BJ_LED_M) over Bluetooth LE, connected by its
+         known address without scanning. BLUETOOTH_ADMIN lets the tablet switch Bluetooth on. Android 12+
+         would need BLUETOOTH_CONNECT granted at run time; the wall tablet runs Android 7. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- The permissions above would otherwise make a microphone and Wi-Fi required hardware, and Google Play
          would hide the app on devices without them. Both are optional: voice commands and the tablet's
          Wi-Fi signal are extras. -->
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <!-- Phone as the front door key (Node 3 NFC reader, host card emulation). Optional: the wall
          tablet has no NFC. -->
     <uses-permission android:name="android.permission.NFC" />
