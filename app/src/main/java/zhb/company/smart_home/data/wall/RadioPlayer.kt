@@ -106,7 +106,7 @@ class RadioPlayer(private val context: Context) {
             VoiceCommand.NextStation -> next()
             is VoiceCommand.ChangeVolume -> changeVolume(command.steps)
             is VoiceCommand.SetVolume -> setVolume(command.level)
-            VoiceCommand.News, is VoiceCommand.Light, is VoiceCommand.LightColor, VoiceCommand.LightEffect -> return false // handled by WallActions
+            VoiceCommand.News, is VoiceCommand.Light, is VoiceCommand.LightColor, VoiceCommand.LightEffect, is VoiceCommand.Ac -> return false // handled by WallActions
         }
         return true
     }

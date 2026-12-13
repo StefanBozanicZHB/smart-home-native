@@ -1,7 +1,12 @@
 package zhb.company.smart_home.domain.wall
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import zhb.company.smart_home.domain.climate.AcMode
+import zhb.company.smart_home.domain.climate.AcUnit
 import zhb.company.smart_home.domain.node.int
 import zhb.company.smart_home.domain.node.parseJsonObject
 import zhb.company.smart_home.domain.node.primitive
@@ -46,6 +51,13 @@ object RadioCommandJson {
                 put("action", "light")
                 put("effect", "fade")
             }
+            is VoiceCommand.Ac -> {
+                put("action", "ac")
+                put("units", JsonArray(command.units.map { JsonPrimitive(it.id) }))
+                command.power?.let { put("power", it) }
+                command.mode?.let { put("mode", it.id) }
+                command.target?.let { put("target", it) }
+            }
         }
         put("id", id)
     }.toString()
@@ -60,6 +72,13 @@ object RadioCommandJson {
             "pause" -> VoiceCommand.Pause
             "next" -> VoiceCommand.NextStation
             "news" -> VoiceCommand.News
+            "ac" -> {
+                val units = (o["units"] as? JsonArray)?.mapNotNull { AcUnit.byId(it.jsonPrimitive.content) }.orEmpty()
+                val mode = o.string("mode")?.let { AcMode.byId(it) ?: return id to null }
+                units.takeIf { it.isNotEmpty() }?.let {
+                    VoiceCommand.Ac(it, o.primitive("power")?.content?.toBooleanStrictOrNull(), mode, o.int("target"))
+                }
+            }
             "light" -> when {
                 o.string("effect") == "fade" -> VoiceCommand.LightEffect
                 o.string("color") != null -> o.string("color")?.let(StripColor::byId)?.let { VoiceCommand.LightColor(it) }

@@ -19,6 +19,9 @@ class RadioCommandJsonTest {
         VoiceCommand.LightColor(StripColor.BLUE),
         VoiceCommand.LightColor(StripColor.WARM_WHITE),
         VoiceCommand.LightEffect,
+        VoiceCommand.Ac(listOf(zhb.company.smart_home.domain.climate.AcUnit.BEDROOM), power = true, target = 22),
+        VoiceCommand.Ac(zhb.company.smart_home.domain.climate.AcUnit.entries.toList(), power = false),
+        VoiceCommand.Ac(listOf(zhb.company.smart_home.domain.climate.AcUnit.SMALL_ROOM), mode = zhb.company.smart_home.domain.climate.AcMode.COOL),
     )
 
     @Test

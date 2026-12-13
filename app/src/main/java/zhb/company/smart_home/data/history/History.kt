@@ -38,6 +38,9 @@ object HistorySeriesNames {
     /** Room temperature of a heating zone: `room_ground_t`, `room_upper_t`. */
     fun room(zone: String) = "room_${zone}_t"
     fun online(node: String) = "online_$node"
+    /** Air conditioner `id` (das-gree): its own sensor (°C) and the share of time it ran. */
+    fun acRoom(id: String) = "ac_${id}_t"
+    fun acOn(id: String) = "ac_${id}_on"
 }
 
 /**

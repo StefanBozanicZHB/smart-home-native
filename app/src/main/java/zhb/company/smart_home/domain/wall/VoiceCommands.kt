@@ -1,6 +1,8 @@
 package zhb.company.smart_home.domain.wall
 
 import java.text.Normalizer
+import zhb.company.smart_home.domain.climate.AcMode
+import zhb.company.smart_home.domain.climate.AcUnit
 
 /** What a spoken sentence asks the wall radio to do. */
 sealed interface VoiceCommand {
@@ -31,6 +33,9 @@ sealed interface VoiceCommand {
 
     /** The LED strip with its colors changing by themselves (fade). */
     data object LightEffect : VoiceCommand
+
+    /** Air conditioners upstairs ([units]: one room or all); null fields stay as they are. */
+    data class Ac(val units: List<AcUnit>, val power: Boolean? = null, val mode: AcMode? = null, val target: Int? = null) : VoiceCommand
 }
 
 /** Colors the LED strip can be asked for by voice; [id] is used over MQTT. */
@@ -90,6 +95,20 @@ object VoiceCommands {
         "preliva", "disko", "sve boje", "razne boje", "menjaj boje", "menjanje boja", "boje se menjaju", "se menjaju", "menjaju boje", "boje menjaju", "animacija", "animaciju",
     )
     private val LIGHT_ON = listOf("upali", "pali", "ukljuci", "ukljucis", "upaliti", "osvetli")
+    private val AC = listOf("klima", "klimu", "klime", "klimi", "klimom", "klimatizaciju", "klimatizacija")
+    private val AC_ROOMS = mapOf(
+        AcUnit.BEDROOM to listOf("spavaca", "spavacoj", "spavacu", "spavace", "spavaonica", "spavaonici", "spavacoj sobi"),
+        AcUnit.LARGE_ROOM to listOf("veca", "vecoj", "vecu", "vece", "velika", "velikoj", "veliku", "vecoj sobi"),
+        AcUnit.SMALL_ROOM to listOf("manja", "manjoj", "manju", "mala", "maloj", "malu", "manjoj sobi"),
+    )
+    private val AC_ALL = listOf("sve", "svim", "obe", "svuda")
+    private val AC_MODES = mapOf(
+        AcMode.HEAT to listOf("grejanje", "grejanju", "grejanja", "greje", "grej", "grejati", "da greje"),
+        AcMode.COOL to listOf("hladjenje", "hladjenju", "hladjenja", "hladi", "hladjenja", "da hladi", "hladenje"),
+        AcMode.AUTO to listOf("auto", "automatski", "automatik"),
+    )
+    private val TENS = mapOf("dvadeset" to 20, "trideset" to 30)
+    private val TEENS = mapOf("sesnaest" to 16, "sedamnaest" to 17, "osamnaest" to 18, "devetnaest" to 19)
     private val NEWS = listOf("vesti", "vest", "novosti", "dnevnik")
     private val PLAY = listOf("pusti", "pustaj", "ukljuci", "upali", "nastavi", "sviraj", "play")
     private val LEVEL = listOf("jacina", "jacinu", "glasnoca", "glasnocu", "zvuk", "na")
@@ -107,7 +126,9 @@ object VoiceCommands {
         if (t.isBlank()) return null
         fun has(words: List<String>) = words.any { t.contains(" $it ") }
 
-        // The LED strip first: "ugasi svetlo" must not pause the radio. A light word without a verb is not a command.
+        // The air conditioners first: "ugasi klimu" must not pause the radio.
+        if (has(AC)) return parseAc(t, ::has)
+        // The LED strip next: "ugasi svetlo" must not pause the radio. A light word without a verb is not a command.
         val color = StripColor.entries.firstOrNull { has(it.words) }
         if (has(LIGHT) || has(COLOR_WORD)) {
             if (has(LIGHT_OFF)) return VoiceCommand.Light(on = false)
@@ -134,6 +155,41 @@ object VoiceCommands {
         if (louder) return VoiceCommand.ChangeVolume(if (t.contains(" mnogo ") || t.contains(" jos ")) 3 else 2)
         if (quieter) return VoiceCommand.ChangeVolume(if (t.contains(" mnogo ") || t.contains(" jos ")) -3 else -2)
         if (has(PLAY) || t.contains(" radio ")) return VoiceCommand.Resume
+        return null
+    }
+
+    /**
+     * "upali klimu u spavaćoj sobi na 22", "ugasi sve klime", "klima veća soba hlađenje":
+     * a room (or "sve") is required, and at least one of on/off, a mode or a temperature 16-30.
+     */
+    private fun parseAc(t: String, has: (List<String>) -> Boolean): VoiceCommand? {
+        val units = when {
+            has(AC_ALL) -> AcUnit.entries.toList()
+            else -> AcUnit.entries.filter { has(AC_ROOMS.getValue(it)) }
+        }
+        if (units.isEmpty()) return null
+        val power = when {
+            has(LIGHT_OFF) -> false
+            has(LIGHT_ON) -> true
+            else -> null
+        }
+        val mode = AC_MODES.entries.firstOrNull { (_, words) -> has(words) }?.key
+        val target = acTemperature(t.trim().split(' '))
+        if (power == null && mode == null && target == null) return null
+        // Turning off with a temperature ("ugasi ... 22") makes no sense: only off.
+        return if (power == false) VoiceCommand.Ac(units, power = false) else VoiceCommand.Ac(units, power, mode, target)
+    }
+
+    /** "22", "dvadeset dva", "devetnaest" -> 16-30, else null. */
+    private fun acTemperature(words: List<String>): Int? {
+        words.forEachIndexed { i, w ->
+            w.toIntOrNull()?.let { if (it in 16..30) return it }
+            TEENS[w]?.let { return it }
+            TENS[w]?.let { tens ->
+                val ones = words.getOrNull(i + 1)?.let { NUMBERS[it] }?.takeIf { it in 1..9 } ?: 0
+                return (tens + ones).takeIf { it in 16..30 }
+            }
+        }
         return null
     }
 

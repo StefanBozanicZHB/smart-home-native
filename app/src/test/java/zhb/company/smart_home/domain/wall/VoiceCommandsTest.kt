@@ -108,4 +108,25 @@ class VoiceCommandsTest {
         // A color without a light word is not a command.
         assertNull(p("plavo"))
     }
+
+    @Test
+    fun `air conditioners by room`() {
+        val bedroom = listOf(zhb.company.smart_home.domain.climate.AcUnit.BEDROOM)
+        val large = listOf(zhb.company.smart_home.domain.climate.AcUnit.LARGE_ROOM)
+        val small = listOf(zhb.company.smart_home.domain.climate.AcUnit.SMALL_ROOM)
+        val heat = zhb.company.smart_home.domain.climate.AcMode.HEAT
+        val cool = zhb.company.smart_home.domain.climate.AcMode.COOL
+        assertEquals(VoiceCommand.Ac(bedroom, power = true, target = 22), p("Upali klimu u spavaćoj sobi na 22"))
+        assertEquals(VoiceCommand.Ac(bedroom, power = true, target = 22), p("упали климу у спаваћој на двадесет два"))
+        assertEquals(VoiceCommand.Ac(small, power = false), p("ugasi klimu u manjoj sobi"))
+        assertEquals(VoiceCommand.Ac(large, mode = cool), p("klima u većoj sobi hlađenje"))
+        assertEquals(VoiceCommand.Ac(large, power = true, mode = heat, target = 21), p("uključi klimu u velikoj sobi grejanje 21 stepen"))
+        assertEquals(VoiceCommand.Ac(small, target = 19), p("klima u maloj na devetnaest"))
+        assertEquals(VoiceCommand.Ac(zhb.company.smart_home.domain.climate.AcUnit.entries.toList(), power = false), p("ugasi sve klime"))
+        // A room is required, and something to do.
+        assertNull(p("upali klimu"))
+        assertNull(p("klima u spavaćoj"))
+        // "ugasi" without "klima" stays the radio.
+        assertEquals(Pause, p("ugasi"))
+    }
 }

@@ -15,6 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.WifiTethering
@@ -34,6 +35,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
+import zhb.company.smart_home.domain.climate.AcUnit
 import zhb.company.smart_home.R
 import zhb.company.smart_home.data.history.BarUnit
 import zhb.company.smart_home.data.history.HistoryCharts
@@ -338,6 +341,96 @@ fun ClimateHistoryCard(state: HistoryState) {
                 description = stringResource(R.string.history_humidity_title),
             )
             if (i != null) ChartReadout(hums.filter { it.first.name !in hidden }.joinToString(" · ") { pair -> labels.getValue(pair.first) + " " + humidityText(pair.second.avg.getOrNull(i)) })
+        }
+        if (period != HistoryPeriod.DAY && i == null) ChartReadout(stringResource(R.string.history_average_hint))
+    }
+}
+
+/**
+ * The upstairs air conditioners: each unit's own room sensor (whole °C at the indoor unit, so only
+ * a rough idea of the room) and the share of time it ran. One line per room in both charts.
+ */
+@Composable
+fun AcHistoryCard(state: HistoryState) {
+    var period by rememberSaveable { mutableStateOf(HistoryPeriod.DAY) }
+    var selected by remember(period) { mutableStateOf<Int?>(null) }
+    var hidden by rememberSaveable { mutableStateOf(setOf<String>()) }
+    val doc = state.doc(period)
+    val warm = AppTheme.status.warm
+    val active = AppTheme.status.active
+    val cold = AppTheme.status.cold
+    val units = AcUnit.entries
+    val colors = remember(warm, active, cold) { mapOf(AcUnit.BEDROOM to warm, AcUnit.LARGE_ROOM to active, AcUnit.SMALL_ROOM to cold) }
+    DashboardCard {
+        CardHeader(Icons.Outlined.AcUnit, stringResource(R.string.history_ac_title)) {
+            PeriodTabs(periodOptions(), period, { period = it })
+        }
+        val (temps, runs) = remember(doc) {
+            units.mapNotNull { u -> doc?.get(HistorySeriesNames.acRoom(u.id))?.takeIf { it.hasData }?.let { u to it } } to
+                units.mapNotNull { u -> doc?.get(HistorySeriesNames.acOn(u.id))?.takeIf { it.hasData }?.let { u to it } }
+        }
+        if (doc == null || (temps.isEmpty() && runs.isEmpty())) {
+            HistoryPlaceholder(state.error, state.isLoading(period))
+            return@DashboardCard
+        }
+        val ticks = rememberXTicks(doc)
+        val tempLines = remember(temps, hidden, colors) { temps.filter { it.first.id !in hidden }.map { (u, s) -> ChartLine(s.avg, colors.getValue(u)) } }
+        // Share of time on, as percent.
+        val runLines = remember(runs, hidden, colors) {
+            runs.filter { it.first.id !in hidden }.map { (u, s) -> ChartLine(s.avg.map { v -> v?.times(100f) }, colors.getValue(u)) }
+        }
+        val i = selected?.takeIf { it in doc.times.indices }
+        ToggleLegend(
+            units.filter { u -> temps.any { it.first == u } || runs.any { it.first == u } }.map { u ->
+                LegendToggle(colors.getValue(u), u.label, u.id !in hidden) {
+                    hidden = if (u.id in hidden) hidden - u.id else hidden + u.id
+                }
+            },
+            modifier = Modifier.offset(x = (-8).dp),
+        )
+        if (i != null) ChartReadout(pointLabel(doc.times[i], granularity(period)), emphasized = true)
+        if (temps.isNotEmpty()) {
+            SectionCaption(stringResource(R.string.history_ac_temperature))
+            LineChart(
+                lines = tempLines,
+                xTicks = ticks,
+                leftFormat = { "${it.toInt()}°" },
+                selected = i,
+                onSelect = { selected = it },
+                height = 140.dp,
+                description = stringResource(R.string.history_ac_temperature),
+            )
+            if (i != null) ChartReadout(temps.filter { it.first.id !in hidden }.joinToString(" · ") { (u, s) -> u.label + " " + (s.avg.getOrNull(i)?.let(::temp) ?: "–") })
+        }
+        if (runs.isNotEmpty()) {
+            SectionCaption(stringResource(R.string.history_ac_running))
+            LineChart(
+                lines = runLines,
+                xTicks = ticks,
+                leftFormat = { "${it.toInt()} %" },
+                leftBounds = HUMIDITY_BOUNDS,
+                selected = i,
+                onSelect = { selected = it },
+                height = 120.dp,
+                description = stringResource(R.string.history_ac_running),
+            )
+            val visible = runs.filter { it.first.id !in hidden }
+            if (i != null) {
+                ChartReadout(visible.joinToString(" · ") { (u, s) -> u.label + " " + (s.avg.getOrNull(i)?.let { "${(it * 100).roundToInt()} %" } ?: "–") })
+            } else {
+                // Hours on in the whole period: share of each point times its length.
+                val pointHours = when (period) {
+                    HistoryPeriod.DAY -> 1f / 6f
+                    HistoryPeriod.WEEK -> 1f
+                    HistoryPeriod.MONTH -> 24f
+                }
+                ChartReadout(
+                    stringResource(
+                        R.string.history_ac_total,
+                        visible.joinToString(" · ") { (u, s) -> u.label + " " + String.format(SR, "%.1f h", s.avg.sumOf { (it ?: 0f).toDouble() } * pointHours) },
+                    ),
+                )
+            }
         }
         if (period != HistoryPeriod.DAY && i == null) ChartReadout(stringResource(R.string.history_average_hint))
     }

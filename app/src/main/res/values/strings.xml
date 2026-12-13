@@ -390,6 +390,26 @@
     <!-- House -->
     <string name="house_temperature">Temperatura</string>
     <string name="house_humidity">Vlažnost</string>
+    <string name="house_ac_section">Klime (sprat)</string>
+    <string name="history_ac_title">Klime kroz vreme</string>
+    <string name="history_ac_temperature">U sobi (senzor klime)</string>
+    <string name="history_ac_running">Koliko je klima radila</string>
+    <string name="history_ac_total">Ukupno rada: %1$s</string>
+    <string name="house_ac_room">U sobi</string>
+    <string name="house_ac_room_detail">senzor klime</string>
+    <string name="house_ac_power">Klima radi</string>
+    <string name="house_ac_target">Zadata temperatura</string>
+    <string name="house_ac_colder">Hladnije</string>
+    <string name="house_ac_warmer">Toplije</string>
+    <string name="house_ac_offline">klima ne odgovara</string>
+    <string name="house_ac_no_data">nema podataka</string>
+    <string name="house_ac_mode_heat">Grejanje</string>
+    <string name="house_ac_mode_cool">Hlađenje</string>
+    <string name="house_ac_mode_auto">Auto</string>
+    <string name="house_ac_mode_dry">Sušenje</string>
+    <string name="house_ac_mode_fan">Ventilator</string>
+    <string name="house_ac_msg_rejected">Klima nije prihvatila izmenu: %1$s</string>
+    <string name="house_ac_msg_timeout">Most za klime nije odgovorio (10 s). Proveri stanje pre ponovnog slanja.</string>
 
     <!-- Settings dialog -->
     <string name="settings_title">Podešavanja</string>
@@ -780,7 +800,7 @@
     <string name="wall_voice_unavailable">Prepoznavanje govora nije dostupno.</string>
     <string name="radio_voice_name">Radio glasom</string>
     <string name="radio_voice_description">Glasovna komanda za radio na zidnom tabletu</string>
-    <string name="radio_voice_prompt">Tablet: npr. „pusti Naxi“, „tiše“, „upali svetlo“, „plavo svetlo“, „šareno svetlo“</string>
+    <string name="radio_voice_prompt">Tablet: npr. „pusti Naxi“, „tiše“, „plavo svetlo“, „upali klimu u spavaćoj na 22“</string>
     <string name="radio_voice_not_understood">Nisam razumeo: „%1$s“</string>
     <string name="radio_voice_done">Tablet: „%1$s“ ✓</string>
     <string name="radio_voice_rejected">Tablet nije prihvatio komandu.</string>

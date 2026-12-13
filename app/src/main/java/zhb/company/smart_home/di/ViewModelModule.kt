@@ -34,7 +34,7 @@ val viewModelModule = module {
     viewModel { HeatingViewModel(get(), get()) }
     viewModel { PipeSensorsViewModel(get(), get()) }
     viewModel { PipeCalibrationViewModel(get()) }
-    viewModel { HouseViewModel(get()) }
+    viewModel { HouseViewModel(get(), get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { ConnectionsViewModel(get()) }
     viewModel { params -> NodeDetailViewModel(params.get(), get()) }

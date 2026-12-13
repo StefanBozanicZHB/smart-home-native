@@ -22,6 +22,7 @@ import zhb.company.smart_home.data.door.DoorOpener
 import zhb.company.smart_home.data.door.Node3Repository
 import zhb.company.smart_home.data.mqtt.BrokerCache
 import zhb.company.smart_home.data.mqtt.EncryptedBrokerCache
+import zhb.company.smart_home.data.climate.AcRepository
 import zhb.company.smart_home.data.garden.Node1Repository
 import zhb.company.smart_home.data.garden.Node2Repository
 import zhb.company.smart_home.data.garden.Node6Repository
@@ -77,6 +78,8 @@ val mqttModule = module {
     single(createdAtStart = true) { Node2Repository(mqtt = get(), scope = get(named(APP_SCOPE))) }
     single(createdAtStart = true) { Node3Repository(mqtt = get(), scope = get(named(APP_SCOPE))) }
     single(createdAtStart = true) { Node6Repository(mqtt = get(), scope = get(named(APP_SCOPE))) }
+    // Upstairs air conditioners (Gree bridge on the RPi).
+    single(createdAtStart = true) { AcRepository(mqtt = get()) }
     single { GoodNightUseCase(get(), get(), get()) }
     // Wall display (tablet on the wall).
     single { WeatherRepository(httpClient = get(), cacheFile = File(androidContext().filesDir, "forecast.json")) }
@@ -87,7 +90,7 @@ val mqttModule = module {
     single(createdAtStart = true) { WeatherAlerts(weather = get(), node1 = get(), alerts = get(), scope = get(named(APP_SCOPE))) }
     single { NewsReader(androidContext(), httpClient = get(), radio = get(), scope = get(named(APP_SCOPE))) }
     single { LedStrip(androidContext()) }
-    single { WallActions(radio = get(), news = get(), led = get()) }
+    single { WallActions(radio = get(), news = get(), led = get(), ac = get(), scope = get(named(APP_SCOPE))) }
     single { VoiceControl(androidContext(), radio = get(), actions = get()) }
     // Radio commands over MQTT: the tablet answers them (wall mode only), phones send them.
     single(createdAtStart = true) { RadioCommandServer(mqtt = get(), actions = get(), wallMode = get(), scope = get(named(APP_SCOPE))) }
