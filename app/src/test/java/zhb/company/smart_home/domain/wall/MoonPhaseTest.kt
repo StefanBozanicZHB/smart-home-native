@@ -34,6 +34,17 @@ class MoonPhaseTest {
     }
 
     @Test
+    fun `next phase and days to it`() {
+        // A day after the new moon of 2024-01-11 the next is the full moon about 13.8 days away.
+        val (name, days) = at("2024-01-12T12:00:00Z").next
+        assertEquals(MoonPhaseName.FULL, name)
+        assertEquals(13.8, days, 1.0)
+        val (name2, days2) = at("2024-01-30T12:00:00Z").next
+        assertEquals(MoonPhaseName.NEW, name2)
+        assertEquals(10.0, days2, 1.5) // next new moon 2024-02-09
+    }
+
+    @Test
     fun `fraction stays within one month`() {
         listOf("1990-03-01T00:00:00Z", "2026-12-12T12:00:00Z", "2050-07-01T00:00:00Z").forEach {
             val f = at(it).fraction

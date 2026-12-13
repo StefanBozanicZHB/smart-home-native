@@ -13,6 +13,11 @@ enum class MoonPhaseName { NEW, WAXING_CRESCENT, FIRST_QUARTER, WAXING_GIBBOUS, 
 data class MoonPhase(val fraction: Double, val illumination: Double, val name: MoonPhaseName) {
     val waxing: Boolean get() = fraction < 0.5
 
+    /** The next full moon while waxing, else the next new moon, and in how many days. */
+    val next: Pair<MoonPhaseName, Double>
+        get() = if (waxing) MoonPhaseName.FULL to (0.5 - fraction) * SYNODIC_DAYS
+        else MoonPhaseName.NEW to (1.0 - fraction) * SYNODIC_DAYS
+
     companion object {
         /** Mean length of the lunar month, days. */
         const val SYNODIC_DAYS = 29.530588853

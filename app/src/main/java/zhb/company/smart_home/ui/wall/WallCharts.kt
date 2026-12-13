@@ -249,24 +249,55 @@ fun WindArrow(fromDegrees: Double, color: Color, modifier: Modifier) {
 fun MoonIcon(phase: MoonPhase, modifier: Modifier) {
     val c = LocalWallColors.current
     Canvas(modifier) {
-        val r = size.minDimension / 2
-        val center = Offset(size.width / 2, size.height / 2)
-        val lit = c.fg
-        val dark = c.line
-        drawCircle(dark, r, center)
-        // Half disc on the lit side, then the terminator as an ellipse: dark for a crescent, lit for a gibbous moon.
-        drawArc(lit, startAngle = if (phase.waxing) -90f else 90f, sweepAngle = 180f, useCenter = true, topLeft = Offset(center.x - r, center.y - r), size = Size(2 * r, 2 * r))
-        val rx = r * kotlin.math.abs(kotlin.math.cos(2 * Math.PI * phase.fraction)).toFloat()
-        drawOval(if (phase.illumination < 0.5) dark else lit, topLeft = Offset(center.x - rx, center.y - r), size = Size(2 * rx, 2 * r))
+        drawMoon(phase, Offset(size.width / 2, size.height / 2), size.minDimension / 2, lit = c.fg, dark = c.line)
     }
 }
 
+/** Draws the Moon's disc with its lit part ([MoonIcon], and the Moon on the night arc). */
+fun DrawScope.drawMoon(phase: MoonPhase, center: Offset, r: Float, lit: Color, dark: Color) {
+    drawCircle(dark, r, center)
+    // Half disc on the lit side, then the terminator as an ellipse: dark for a crescent, lit for a gibbous moon.
+    drawArc(lit, startAngle = if (phase.waxing) -90f else 90f, sweepAngle = 180f, useCenter = true, topLeft = Offset(center.x - r, center.y - r), size = Size(2 * r, 2 * r))
+    val rx = r * kotlin.math.abs(kotlin.math.cos(2 * Math.PI * phase.fraction)).toFloat()
+    drawOval(if (phase.illumination < 0.5) dark else lit, topLeft = Offset(center.x - rx, center.y - r), size = Size(2 * rx, 2 * r))
+}
+
+/** One body's path for [SkyArc]: rise and set (ms). */
+data class SkyPath(val riseMs: Long?, val setMs: Long?) {
+    fun isUp(nowMs: Long) = riseMs != null && setMs != null && setMs > riseMs && nowMs in riseMs..setMs
+    fun progress(nowMs: Long): Float =
+        if (isUp(nowMs)) ((nowMs - riseMs!!).toFloat() / (setMs!! - riseMs)).coerceIn(0f, 1f) else 0f
+}
+
+/** What the sky picture shows at one minute. */
+data class SkyScene(
+    val nowMs: Long,
+    val night: Boolean,
+    /** The main path: the sun by day, the Moon at night. */
+    val main: SkyPath,
+    val moon: MoonPhase,
+    /** By day, the Moon's own path when it is up, drawn faintly. */
+    val dayMoon: SkyPath?,
+    /** 1 at sunrise or sunset, fading to 0 within 45 minutes: the sky turns warm near the horizon. */
+    val twilight: Float,
+    /** Yard lights on (Node 2): the lamp next to the house glows. */
+    val yardLights: Boolean,
+    /** The heat pump runs: smoke from the chimney. */
+    val heating: Boolean,
+    /** The fountain pump runs (Node 1): a fountain splashes next to the house. */
+    val fountain: Boolean,
+)
+
 /**
- * The sun's path today: the horizon, an arc from sunrise (left) to sunset (right), the part already
- * travelled in the sun's colour, and the sun itself where it is now. At night only the empty path.
+ * The sky over the house: a tinted sky (light by day, warm near the horizon at twilight, dark with a
+ * few stars at night), the horizon with the house in the middle, and a half circle from the rise
+ * (left) to the set (right) of the sun by day or the Moon at night. The part already travelled is
+ * coloured and the body sits where it is now; by day a Moon that is up shows faintly on the same arc.
+ * The house shows what the house is doing: a lit window at night, smoke while the heat pump runs, a
+ * glowing lamp when the yard lights are on, and a fountain while the fountain runs.
  */
 @Composable
-fun SunArc(riseMs: Long, setMs: Long, nowMs: Long, modifier: Modifier) {
+fun SkyArc(scene: SkyScene, modifier: Modifier) {
     val c = LocalWallColors.current
     Spacer(
         modifier.drawWithCache {
@@ -275,28 +306,113 @@ fun SunArc(riseMs: Long, setMs: Long, nowMs: Long, modifier: Modifier) {
             val left = padX
             val right = size.width - padX
             val top = 8 * density
-            val oval = androidx.compose.ui.geometry.Rect(left, top, right, horizonY + (horizonY - top))
-            val t = ((nowMs - riseMs).toFloat() / (setMs - riseMs)).coerceIn(0f, 1f)
-            val day = nowMs in riseMs..setMs
-            // Angle along the upper half of the oval: 180° at sunrise (left) to 360° at sunset (right).
-            val angle = 180f + 180f * t
-            val rad = Math.toRadians(angle.toDouble())
-            val sun = Offset(
-                (oval.center.x + oval.width / 2 * kotlin.math.cos(rad)).toFloat(),
-                (oval.center.y + oval.height / 2 * kotlin.math.sin(rad)).toFloat(),
-            )
+            val arc = androidx.compose.ui.geometry.Rect(left, top, right, horizonY + (horizonY - top))
+            fun point(t: Float): Offset {
+                val rad = Math.toRadians((180f + 180f * t).toDouble())
+                return Offset(
+                    (arc.center.x + arc.width / 2 * kotlin.math.cos(rad)).toFloat(),
+                    (arc.center.y + arc.height / 2 * kotlin.math.sin(rad)).toFloat(),
+                )
+            }
+            val t = scene.main.progress(scene.nowMs)
+            val up = scene.main.isUp(scene.nowMs)
+            val body = point(t)
+            val moonDay = scene.dayMoon?.takeIf { it.isUp(scene.nowMs) }?.let { point(it.progress(scene.nowMs)) }
             val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4 * density, 5 * density))
+            val trail = if (scene.night) c.cool else c.accent
+            val sky = androidx.compose.ui.graphics.Brush.verticalGradient(
+                listOf(
+                    if (scene.night) Color(0xFF0A1022).copy(alpha = 0.55f) else c.cool.copy(alpha = 0.10f),
+                    c.warm.copy(alpha = 0.22f * scene.twilight),
+                ),
+                endY = horizonY,
+            )
+            val stars = if (scene.night) {
+                val rnd = java.util.Random(7)
+                List(14) { Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * horizonY * 0.75f) to (0.6f + rnd.nextFloat()) }
+            } else emptyList()
+
+            // The house, standing on the horizon in the middle: walls, roof, chimney, door, window.
+            val u = density
+            val cx = size.width / 2
+            val hw = 34 * u
+            val hh = 22 * u
+            val wallTop = horizonY - hh
+            val roofTop = wallTop - 18 * u
+            val roof = Path().apply {
+                moveTo(cx - hw * 0.62f, wallTop)
+                lineTo(cx, roofTop)
+                lineTo(cx + hw * 0.62f, wallTop)
+                close()
+            }
+            val chimney = androidx.compose.ui.geometry.Rect(cx + hw * 0.18f, roofTop + 5 * u, cx + hw * 0.32f, wallTop - 4 * u)
+            val window = androidx.compose.ui.geometry.Rect(cx + 3 * u, wallTop + 6 * u, cx + 12 * u, wallTop + 14 * u)
+            val door = androidx.compose.ui.geometry.Rect(cx - 12 * u, wallTop + 8 * u, cx - 4 * u, horizonY)
+            // The yard lamp to the right, the fountain to the left.
+            val lampX = cx + hw * 0.5f + 16 * u
+            val lampTop = horizonY - 24 * u
+            val fx = cx - hw * 0.5f - 22 * u
+            val basin = androidx.compose.ui.geometry.Rect(fx - 12 * u, horizonY - 7 * u, fx + 12 * u, horizonY + 7 * u)
+            val jet = Path().apply {
+                moveTo(fx, horizonY - 5 * u)
+                lineTo(fx, horizonY - 20 * u)
+                moveTo(fx, horizonY - 20 * u)
+                quadraticTo(fx - 9 * u, horizonY - 24 * u, fx - 11 * u, horizonY - 7 * u)
+                moveTo(fx, horizonY - 20 * u)
+                quadraticTo(fx + 9 * u, horizonY - 24 * u, fx + 11 * u, horizonY - 7 * u)
+            }
+
             onDrawBehind {
-                drawLine(c.line, Offset(0f, horizonY), Offset(size.width, horizonY), 1.5f * density)
-                drawArc(c.muted.copy(alpha = 0.6f), 180f, 180f, false, oval.topLeft, oval.size, style = Stroke(1.5f * density, pathEffect = dash))
-                if (day) {
-                    drawArc(c.accent, 180f, 180f * t, false, oval.topLeft, oval.size, style = Stroke(2.5f * density, cap = StrokeCap.Round))
-                    drawCircle(c.accent.copy(alpha = 0.18f), 16 * density, sun)
-                    drawCircle(c.accent.copy(alpha = 0.30f), 11 * density, sun)
-                    drawCircle(c.accent, 7 * density, sun)
+                drawRect(sky, size = Size(size.width, horizonY))
+                stars.forEach { (p, r) -> drawCircle(c.fg.copy(alpha = 0.55f), r * u, p) }
+                drawLine(c.line, Offset(0f, horizonY), Offset(size.width, horizonY), 1.5f * u)
+                drawArc(c.muted.copy(alpha = 0.6f), 180f, 180f, false, arc.topLeft, arc.size, style = Stroke(1.5f * u, pathEffect = dash))
+                moonDay?.let { drawMoon(scene.moon, it, 6 * u, lit = c.fg.copy(alpha = 0.45f), dark = c.line.copy(alpha = 0.45f)) }
+                if (up) {
+                    drawArc(trail, 180f, 180f * t, false, arc.topLeft, arc.size, style = Stroke(2.5f * u, cap = StrokeCap.Round))
+                    if (!scene.night) {
+                        drawCircle(c.accent.copy(alpha = 0.18f), 16 * u, body)
+                        drawCircle(c.accent.copy(alpha = 0.30f), 11 * u, body)
+                        drawCircle(c.accent, 7 * u, body)
+                    } else {
+                        drawCircle(c.fg.copy(alpha = 0.10f), 14 * u, body)
+                        drawMoon(scene.moon, body, 8 * u, lit = c.fg, dark = c.line)
+                    }
                 }
-                drawCircle(c.accent, 3 * density, Offset(left, horizonY))
-                drawCircle(c.warm, 3 * density, Offset(right, horizonY))
+
+                // Smoke while heating: puffs rising and drifting right of the chimney.
+                if (scene.heating) {
+                    listOf(Triple(0f, 3f, 0.6f), Triple(5f, 4.2f, 0.45f), Triple(11f, 5.4f, 0.3f)).forEachIndexed { i, (dx, r, a) ->
+                        drawCircle(c.muted.copy(alpha = a), r * u, Offset(chimney.center.x + dx * u, chimney.top - (5 + i * 8) * u))
+                    }
+                }
+                drawRect(c.muted, chimney.topLeft, chimney.size)
+                drawRect(c.muted, Offset(cx - hw / 2, wallTop), Size(hw, hh))
+                drawPath(roof, c.muted)
+                drawRect(c.panel, door.topLeft, door.size)
+                if (scene.night) drawRect(c.accent.copy(alpha = 0.25f), window.inflate(3 * u).topLeft, window.inflate(3 * u).size)
+                drawRect(if (scene.night) c.accent else c.panel, window.topLeft, window.size)
+
+                // Yard lamp: a post with a head; it glows when the lights are on.
+                drawLine(c.muted, Offset(lampX, horizonY), Offset(lampX, lampTop), 2f * u)
+                if (scene.yardLights) {
+                    drawCircle(c.accent.copy(alpha = 0.18f), 14 * u, Offset(lampX, lampTop))
+                    drawCircle(c.accent.copy(alpha = 0.35f), 8 * u, Offset(lampX, lampTop))
+                    drawCircle(c.accent, 3.5f * u, Offset(lampX, lampTop))
+                } else {
+                    drawCircle(c.muted, 3f * u, Offset(lampX, lampTop))
+                }
+
+                // Fountain: shown only while it runs, a basin with a jet and two falling arcs.
+                if (scene.fountain) {
+                    drawArc(c.muted, 0f, 180f, true, basin.topLeft, basin.size)
+                    drawPath(jet, c.cool, style = Stroke(2f * u, cap = StrokeCap.Round))
+                    drawCircle(c.cool, 1.6f * u, Offset(fx - 6 * u, horizonY - 26 * u))
+                    drawCircle(c.cool, 1.6f * u, Offset(fx + 6 * u, horizonY - 25 * u))
+                }
+
+                if (scene.main.riseMs != null) drawCircle(if (scene.night) c.fg else c.accent, 3 * u, Offset(left, horizonY))
+                if (scene.main.setMs != null) drawCircle(if (scene.night) c.muted else c.warm, 3 * u, Offset(right, horizonY))
             }
         },
     )

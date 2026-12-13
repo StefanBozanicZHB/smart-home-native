@@ -93,6 +93,8 @@ import zhb.company.smart_home.domain.wall.AirQuality
 import zhb.company.smart_home.domain.wall.Fitness
 import zhb.company.smart_home.domain.wall.Forecast
 import zhb.company.smart_home.domain.wall.MoonPhase
+import zhb.company.smart_home.domain.wall.MoonPhaseName
+import zhb.company.smart_home.domain.wall.MoonTimes
 import zhb.company.smart_home.domain.wall.SunTimes
 import zhb.company.smart_home.domain.wall.WeatherKind
 import zhb.company.smart_home.ui.format.NO_VALUE
@@ -125,7 +127,12 @@ fun WallScreen(darkTheme: Boolean, night: Boolean, onOpenApp: () -> Unit, viewMo
                     else YardPanel(state.yard, Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         RadioPanel(Modifier.weight(1f).fillMaxHeight())
-                        SunPanel(Modifier.weight(1f).fillMaxHeight())
+                        SunPanel(
+                            yardLights = state.yard?.let { it.neonOn || it.lampOn } == true,
+                            heating = state.heating?.status is HeatPumpStatus.Running,
+                            fountain = state.yard?.fountainOn == true,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
                     }
                     Footer(state, onOpenApp)
                 }
@@ -199,9 +206,18 @@ private fun KeyValue(key: String, value: String, first: Boolean, valueColor: Col
 @Composable
 private fun Big(text: String, size: TextUnit, color: Color = LocalWallColors.current.fg, unit: String? = null, light: Boolean = false) {
     val c = LocalWallColors.current
-    Row(verticalAlignment = Alignment.Bottom) {
+    // A degree sign sits up at the top of the digits, like a superscript; other units on the baseline.
+    val superscript = unit == "°"
+    Row(verticalAlignment = if (superscript) Alignment.Top else Alignment.Bottom) {
         Text(text, color = color, style = TextStyle(fontFamily = if (light) CondensedLight else Condensed, fontSize = size, lineHeight = size))
-        if (unit != null) Text(unit, color = c.muted, style = TextStyle(fontFamily = Condensed, fontSize = size * 0.45f, lineHeight = size * 0.45f), modifier = Modifier.padding(bottom = 2.dp))
+        if (unit != null) {
+            Text(
+                unit,
+                color = c.muted,
+                style = TextStyle(fontFamily = Condensed, fontSize = size * if (superscript) 0.55f else 0.45f, lineHeight = size * 0.55f),
+                modifier = if (superscript) Modifier.padding(start = 1.dp) else Modifier.padding(bottom = 2.dp),
+            )
+        }
     }
 }
 
@@ -495,7 +511,7 @@ private fun humidityComfort(humidity: String): Pair<Int, Color>? {
 
 /** Sunrise and sunset large, the day length, and how long until the next one. Updated every minute. */
 @Composable
-private fun SunPanel(modifier: Modifier) {
+private fun SunPanel(yardLights: Boolean, heating: Boolean, fountain: Boolean, modifier: Modifier) {
     val c = LocalWallColors.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -507,46 +523,117 @@ private fun SunPanel(modifier: Modifier) {
     val zone = ZoneId.systemDefault()
     val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     val sun = remember(date) { SunTimes.of(date, zone) }
+    val yesterday = remember(date) { SunTimes.of(date.minusDays(1), zone) }
     val tomorrow = remember(date) { SunTimes.of(date.plusDays(1), zone) }
     val moon = remember(now / 3_600_000) { MoonPhase.at(now) }
+    // The Moon's rise and set, recomputed every 10 minutes.
+    val moonPath = remember(now / 600_000) { MoonTimes.window(now).let { SkyPath(it.riseMs, it.setMs) } }
     val phases = stringArrayResource(R.array.wall_moon_phases)
+    if (sun == null) {
+        Panel(modifier, padding = 12) { Head(stringResource(R.string.wall_sun)) }
+        return
+    }
+    val rise = sun.sunrise.toInstant().toEpochMilli()
+    val set = sun.sunset.toInstant().toEpochMilli()
+    val night = now !in rise..set
+    val sunPath = SkyPath(rise, set)
+    val twilight = (1f - minOf(kotlin.math.abs(now - rise), kotlin.math.abs(now - set)) / TWILIGHT_MS.toFloat()).coerceIn(0f, 1f)
+    val scene = SkyScene(
+        nowMs = now,
+        night = night,
+        main = if (night) moonPath else sunPath,
+        moon = moon,
+        dayMoon = if (night) null else moonPath,
+        twilight = twilight,
+        yardLights = yardLights,
+        heating = heating,
+        fountain = fountain,
+    )
     Panel(modifier, padding = 12) {
         Head(stringResource(R.string.wall_sun)) {
             MoonIcon(moon, Modifier.size(16.dp))
+            // By day the phase; at night the Moon on the arc shows it, so the header looks ahead.
+            val (next, days) = moon.next
             Text(
-                " " + phases[moon.name.ordinal] + " · " + Math.round(moon.illumination * 100) + " %",
+                " " + if (!night) phases[moon.name.ordinal] + " · " + Math.round(moon.illumination * 100) + " %"
+                else nextPhaseText(next, days),
                 color = c.muted, fontSize = 12.sp, maxLines = 1,
             )
         }
-        if (sun == null) return@Panel
-        val rise = sun.sunrise.toInstant().toEpochMilli()
-        val set = sun.sunset.toInstant().toEpochMilli()
-        SunArc(rise, set, now, Modifier.fillMaxWidth().weight(1f))
-        Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
-            Big(hm(sun.sunrise), 24.sp, color = c.accent)
-            Text(
+        SkyArc(scene, Modifier.fillMaxWidth().weight(1f))
+        if (!night) {
+            ArcTimes(hm(sun.sunrise), c.accent, stringResource(R.string.wall_sun_sets_in, untilText(set - now)), hm(sun.sunset), c.warm)
+            DayLength(sun.dayLength.toMinutes(), yesterday?.dayLength?.toMinutes())
+        } else {
+            val w = moonPath
+            ArcTimes(
+                w.riseMs?.let(::hm) ?: NO_VALUE, c.fg,
                 when {
-                    now < rise -> stringResource(R.string.wall_sun_rises_in, untilText(rise - now))
-                    now < set -> stringResource(R.string.wall_sun_sets_in, untilText(set - now))
-                    tomorrow != null -> stringResource(R.string.wall_sun_rises_tomorrow, hm(tomorrow.sunrise))
+                    w.isUp(now) && w.setMs != null -> stringResource(R.string.wall_moon_sets_in, untilText(w.setMs - now))
+                    w.riseMs != null && w.riseMs > now -> stringResource(R.string.wall_moon_rises_in, untilText(w.riseMs - now))
                     else -> ""
                 },
-                color = c.fg,
-                fontSize = 13.sp,
-                maxLines = 1,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.weight(1f).padding(bottom = 3.dp),
+                w.setMs?.let(::hm) ?: NO_VALUE, c.muted,
             )
-            Big(hm(sun.sunset), 24.sp, color = c.warm)
+            val nextSunrise = if (now < rise) sun.sunrise else tomorrow?.sunrise
+            SmallCentered(nextSunrise?.let { stringResource(R.string.wall_sunrise_at, hm(it)) }.orEmpty())
         }
-        val len = sun.dayLength.toMinutes()
-        Text(
-            stringResource(R.string.wall_day_length, len / 60, len % 60),
-            color = c.muted, fontSize = 12.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
+}
+
+/** How close sunrise or sunset has to be for the warm twilight sky. */
+private const val TWILIGHT_MS = 45 * 60_000L
+
+/** "dan traje 8 h 51 min · +1 min od juče", the change green while the days grow. */
+@Composable
+private fun DayLength(minutes: Long, yesterdayMinutes: Long?) {
+    val c = LocalWallColors.current
+    val change = yesterdayMinutes?.let { minutes - it }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        Text(stringResource(R.string.wall_day_length, minutes / 60, minutes % 60), color = c.muted, fontSize = 12.sp)
+        if (change != null) {
+            Text(
+                " · " + stringResource(R.string.wall_day_change, if (change > 0) "+$change" else "$change"),
+                color = if (change > 0) c.ok else c.muted, fontSize = 12.sp,
+            )
+        }
+    }
+}
+
+/** "pun mesec za 9 dana", "mlad mesec sutra", "pun mesec danas". */
+@Composable
+private fun nextPhaseText(next: MoonPhaseName, days: Double): String {
+    val name = stringResource(if (next == MoonPhaseName.FULL) R.string.wall_moon_full else R.string.wall_moon_new)
+    val d = Math.round(days).toInt()
+    return when {
+        d <= 0 -> stringResource(R.string.wall_moon_today, name)
+        d == 1 -> stringResource(R.string.wall_moon_tomorrow, name)
+        else -> pluralStringResource(R.plurals.wall_moon_in_days, d, name, d)
+    }
+}
+
+/** Rise time, a sentence in the middle, set time, under the arc. */
+@Composable
+private fun ArcTimes(rise: String, riseColor: Color, middle: String, set: String, setColor: Color) {
+    val c = LocalWallColors.current
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
+        Big(rise, 24.sp, color = riseColor)
+        Text(
+            middle, color = c.fg, fontSize = 12.sp, lineHeight = 13.sp, maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.weight(1f).padding(horizontal = 4.dp).padding(bottom = 2.dp),
+        )
+        Big(set, 24.sp, color = setColor)
+    }
+}
+
+@Composable
+private fun SmallCentered(text: String) {
+    Text(
+        text, color = LocalWallColors.current.muted, fontSize = 12.sp,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** "1 h 5 min", "45 min". */

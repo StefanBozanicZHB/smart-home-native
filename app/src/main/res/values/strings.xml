@@ -658,9 +658,7 @@
         <item>decembar</item>
     </string-array>
     <string name="wall_sun">Sunce i mesec</string>
-    <string name="wall_sun_rises_in">izlazi za %1$s</string>
     <string name="wall_sun_sets_in">zalazi za %1$s</string>
-    <string name="wall_sun_rises_tomorrow">izlazi sutra u %1$s</string>
     <string name="wall_humidity_dry">suv vazduh</string>
     <string name="wall_humidity_ok">prijatna vlažnost</string>
     <string name="wall_humidity_wet">vlažan vazduh</string>
@@ -679,6 +677,14 @@
         <item>poslednja četvrt</item>
         <item>opadajući srp</item>
     </string-array>
+    <string name="wall_moon_sets_in">mesec zalazi za %1$s</string>
+    <string name="wall_moon_rises_in">mesec izlazi za %1$s</string>
+    <string name="wall_sunrise_at">sunce izlazi u %1$s</string>
+    <string name="wall_day_change">%1$s min od juče</string>
+    <string name="wall_moon_full">pun mesec</string>
+    <string name="wall_moon_new">mlad mesec</string>
+    <string name="wall_moon_today">%1$s danas</string>
+    <string name="wall_moon_tomorrow">%1$s sutra</string>
     <string name="wall_day_length">dan traje %1$d h %2$d min</string>
     <string name="wall_forecast_source">Open-Meteo.com</string>
     <string name="wall_forecast_old">prognoza stara %1$d h</string>
@@ -822,5 +828,10 @@
         <item quantity="one">%1$d ciklus</item>
         <item quantity="few">%1$d ciklusa</item>
         <item quantity="other">%1$d ciklusa</item>
+    </plurals>
+    <plurals name="wall_moon_in_days">
+        <item quantity="one">%1$s za %2$d dan</item>
+        <item quantity="few">%1$s za %2$d dana</item>
+        <item quantity="other">%1$s za %2$d dana</item>
     </plurals>
 </resources>
