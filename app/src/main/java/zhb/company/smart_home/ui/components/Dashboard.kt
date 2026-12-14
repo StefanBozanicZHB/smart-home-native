@@ -365,8 +365,9 @@ fun TileGrid(
 fun isLargeFont(): Boolean = LocalDensity.current.fontScale >= 1.3f
 
 /**
- * Pick one of a few options. A segmented row while the labels fit; with a large system font the
- * options become a two-column grid of tiles so no label is cut off.
+ * Pick one of a few options. A segmented row while the labels fit; with a large system font (or
+ * [grid]: options too many or too long for one row) they become a grid of tiles in [columns] so
+ * no label is cut off.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -376,8 +377,10 @@ fun <T> ChoiceGroup(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    grid: Boolean = false,
+    columns: Int = 2,
 ) {
-    if (!isLargeFont()) {
+    if (!grid && !isLargeFont()) {
         SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
             options.forEachIndexed { i, (value, label) ->
                 SegmentedButton(
@@ -392,7 +395,7 @@ fun <T> ChoiceGroup(
         }
     } else {
         TileGrid(
-            columns = 2,
+            columns = if (isLargeFont()) 2 else columns,
             modifier = modifier,
             tiles = options.map { (value, label) ->
                 { m: Modifier ->

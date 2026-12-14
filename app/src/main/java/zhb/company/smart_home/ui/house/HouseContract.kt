@@ -1,6 +1,7 @@
 package zhb.company.smart_home.ui.house
 
-import zhb.company.smart_home.domain.climate.AcMode
+import zhb.company.smart_home.domain.climate.AcChange
+import zhb.company.smart_home.domain.climate.AcState
 import zhb.company.smart_home.domain.climate.AcUnit
 import zhb.company.smart_home.ui.format.NO_VALUE
 
@@ -22,22 +23,20 @@ data class RoomUi(
 data class RoomReading(@androidx.annotation.StringRes val label: Int, val value: String)
 
 /**
- * One air conditioner upstairs. [power], [mode] and [target] already show a change the user just
- * made while the command is on its way ([pending]).
+ * One air conditioner upstairs. [state] already shows a change the user just made while the
+ * command is on its way ([pending]); null until the bridge has reported the unit.
  */
 data class AcUi(
     val unit: AcUnit,
-    /** The bridge has reported this unit at all. */
-    val known: Boolean = false,
-    /** The unit answers the bridge. */
-    val online: Boolean = false,
-    val power: Boolean = false,
-    val mode: AcMode? = null,
-    val target: Int? = null,
-    /** The unit's own sensor, whole °C. */
-    val roomTemperature: String = NO_VALUE,
+    val state: AcState? = null,
     val pending: Boolean = false,
-)
+) {
+    val known: Boolean get() = state != null
+    /** The unit answers the bridge. */
+    val online: Boolean get() = state?.online == true
+    /** The unit's own sensor, whole °C. */
+    val roomTemperature: String get() = state?.roomTemperature?.toString() ?: NO_VALUE
+}
 
 data class HouseState(
     val ground: RoomUi = RoomUi(),
@@ -53,8 +52,9 @@ sealed interface HouseMessage {
 }
 
 sealed interface HouseIntent {
-    data class SetAcPower(val unit: AcUnit, val on: Boolean) : HouseIntent
-    data class SetAcMode(val unit: AcUnit, val mode: AcMode) : HouseIntent
+    /** Any settings at once (power, mode, fan, louvers, switches). */
+    data class ChangeAc(val unit: AcUnit, val change: AcChange) : HouseIntent
+    /** The set temperature: a few taps in a row become one command. */
     data class SetAcTarget(val unit: AcUnit, val target: Int) : HouseIntent
     data object MessageShown : HouseIntent
 }

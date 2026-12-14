@@ -15,22 +15,18 @@ import kotlinx.coroutines.launch
 import zhb.company.smart_home.data.climate.AcRepository
 import zhb.company.smart_home.data.mqtt.SmartHomeRepository
 import zhb.company.smart_home.data.node.CommandOutcome
+import zhb.company.smart_home.domain.climate.AcChange
 import zhb.company.smart_home.domain.climate.AcJson
-import zhb.company.smart_home.domain.climate.AcMode
-import zhb.company.smart_home.domain.climate.AcState
 import zhb.company.smart_home.domain.climate.AcUnit
 import zhb.company.smart_home.domain.model.Reading
 import zhb.company.smart_home.ui.command.awaitNodeState
-import zhb.company.smart_home.ui.format.NO_VALUE
 import zhb.company.smart_home.ui.format.Readings
 
 /** Room climate: ground floor (Node 4), upper floor (Node 8) and the three air conditioners upstairs. */
 class HouseViewModel(repository: SmartHomeRepository, private val acs: AcRepository) : ViewModel() {
 
-    /** What the user asked for and is not yet confirmed by the bridge's state. */
-    private data class Requested(val power: Boolean? = null, val mode: AcMode? = null, val target: Int? = null)
-
-    private val requested = MutableStateFlow<Map<AcUnit, Requested>>(emptyMap())
+    /** What the user asked for and the bridge's state does not show yet. */
+    private val requested = MutableStateFlow<Map<AcUnit, AcChange>>(emptyMap())
     private val message = MutableStateFlow<HouseMessage?>(null)
     private val targetJobs = mutableMapOf<AcUnit, Job>()
 
@@ -55,15 +51,20 @@ class HouseViewModel(repository: SmartHomeRepository, private val acs: AcReposit
         HouseState(
             ground = ground,
             upper = upper,
-            acs = AcUnit.entries.map { unit -> acUi(unit, states[unit], asked[unit]) },
+            acs = AcUnit.entries.map { unit ->
+                val change = asked[unit]
+                AcUi(unit, states[unit]?.let { s -> change?.applyTo(s) ?: s }, pending = change != null)
+            },
             message = msg,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HouseState())
 
     fun onIntent(intent: HouseIntent) {
         when (intent) {
-            is HouseIntent.SetAcPower -> send(intent.unit, Requested(power = intent.on)) { acs.set(intent.unit, power = intent.on) }
-            is HouseIntent.SetAcMode -> send(intent.unit, Requested(mode = intent.mode)) { acs.set(intent.unit, mode = intent.mode) }
+            is HouseIntent.ChangeAc -> if (!intent.change.isEmpty) {
+                merge(intent.unit, intent.change)
+                viewModelScope.launch { run(intent.unit, intent.change) }
+            }
             is HouseIntent.SetAcTarget -> setTarget(intent.unit, intent.target.coerceIn(AcJson.TARGET_MIN, AcJson.TARGET_MAX))
             HouseIntent.MessageShown -> message.value = null
         }
@@ -71,24 +72,20 @@ class HouseViewModel(repository: SmartHomeRepository, private val acs: AcReposit
 
     /** A few taps on +/- in a row become one command, sent once the taps stop. */
     private fun setTarget(unit: AcUnit, target: Int) {
-        merge(unit, Requested(target = target))
+        val change = AcChange(target = target)
+        merge(unit, change)
         targetJobs[unit]?.cancel()
         targetJobs[unit] = viewModelScope.launch {
             delay(TARGET_SETTLE_MS)
-            run(unit, Requested(target = target)) { acs.set(unit, target = target) }
+            run(unit, change)
         }
     }
 
-    private fun send(unit: AcUnit, change: Requested, block: suspend () -> CommandOutcome) {
-        merge(unit, change)
-        viewModelScope.launch { run(unit, change, block) }
-    }
-
-    private suspend fun run(unit: AcUnit, change: Requested, block: suspend () -> CommandOutcome) {
-        val outcome = block()
+    private suspend fun run(unit: AcUnit, change: AcChange) {
+        val outcome = acs.set(unit, change)
         if (outcome is CommandOutcome.Accepted) {
             // The bridge reads the unit again right after the command; wait for that state.
-            awaitNodeState(acs.states) { applied(it[unit], change) }
+            awaitNodeState(acs.states) { all -> all[unit]?.let(change::isAppliedIn) == true }
         } else {
             message.value = when (outcome) {
                 is CommandOutcome.Rejected -> HouseMessage.Rejected(outcome.error)
@@ -96,40 +93,15 @@ class HouseViewModel(repository: SmartHomeRepository, private val acs: AcReposit
                 else -> HouseMessage.NotConnected
             }
         }
-        clear(unit, change)
+        requested.update { all ->
+            val left = all[unit]?.without(change) ?: return@update all
+            if (left.isEmpty) all - unit else all + (unit to left)
+        }
     }
 
-    private fun merge(unit: AcUnit, change: Requested) = requested.update { all ->
-        val old = all[unit] ?: Requested()
-        all + (unit to Requested(change.power ?: old.power, change.mode ?: old.mode, change.target ?: old.target))
+    private fun merge(unit: AcUnit, change: AcChange) = requested.update { all ->
+        all + (unit to ((all[unit] ?: AcChange()).then(change)))
     }
-
-    /** Drops only the fields of [change] that still hold its values (a newer tap keeps its own). */
-    private fun clear(unit: AcUnit, change: Requested) = requested.update { all ->
-        val old = all[unit] ?: return@update all
-        val left = Requested(
-            power = old.power.takeUnless { change.power != null && it == change.power },
-            mode = old.mode.takeUnless { change.mode != null && it == change.mode },
-            target = old.target.takeUnless { change.target != null && it == change.target },
-        )
-        if (left == Requested()) all - unit else all + (unit to left)
-    }
-
-    private fun applied(s: AcState?, change: Requested) = s != null &&
-        (change.power == null || s.power == change.power) &&
-        (change.mode == null || s.mode == change.mode) &&
-        (change.target == null || s.target == change.target)
-
-    private fun acUi(unit: AcUnit, s: AcState?, asked: Requested?) = AcUi(
-        unit = unit,
-        known = s != null,
-        online = s?.online == true,
-        power = asked?.power ?: s?.power ?: false,
-        mode = asked?.mode ?: s?.mode,
-        target = asked?.target ?: s?.target,
-        roomTemperature = s?.roomTemperature?.toString() ?: NO_VALUE,
-        pending = asked != null,
-    )
 
     private companion object {
         const val TARGET_SETTLE_MS = 800L

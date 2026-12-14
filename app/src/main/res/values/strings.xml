@@ -408,6 +408,42 @@
     <string name="house_ac_mode_auto">Auto</string>
     <string name="house_ac_mode_dry">Sušenje</string>
     <string name="house_ac_mode_fan">Ventilator</string>
+    <string name="house_ac_more">Više opcija</string>
+    <string name="house_ac_less">Manje opcija</string>
+    <string name="house_ac_fan">Ventilator</string>
+    <string name="house_ac_quiet">Tiho</string>
+    <string name="house_ac_turbo">Turbo</string>
+    <string name="house_ac_swing_ud">Lamele gore-dole</string>
+    <string name="house_ac_swing_lr">Lamele levo-desno</string>
+    <string name="house_ac_swing_still">Stoje</string>
+    <string name="house_ac_swing_on">Njišu se</string>
+    <string name="house_ac_swing_fixed">Fiksno</string>
+    <string-array name="house_ac_positions_ud">
+        <item>Gore</item>
+        <item>↖</item>
+        <item>Sredina</item>
+        <item>↙</item>
+        <item>Dole</item>
+    </string-array>
+    <string-array name="house_ac_positions_lr">
+        <item>Levo</item>
+        <item>←</item>
+        <item>Sredina</item>
+        <item>→</item>
+        <item>Desno</item>
+    </string-array>
+    <string name="house_ac_extras">Dodatno</string>
+    <string name="house_ac_light">Lampica</string>
+    <string name="house_ac_health">Health</string>
+    <string name="house_ac_sleep">Noćni režim</string>
+    <string name="house_ac_heat8">8 °C</string>
+    <string name="house_ac_heat8_detail">održava 8 °C</string>
+    <string name="house_ac_xfan">X-Fan</string>
+    <string name="house_ac_xfan_detail">suši posle gašenja</string>
+    <string name="house_ac_saving">Štednja (SE)</string>
+    <string name="house_ac_only_heat">samo uz grejanje</string>
+    <string name="house_ac_only_cool_dry">samo uz hlađenje/sušenje</string>
+    <string name="house_ac_only_cool">samo uz hlađenje</string>
     <string name="house_ac_msg_rejected">Klima nije prihvatila izmenu: %1$s</string>
     <string name="house_ac_msg_timeout">Most za klime nije odgovorio (10 s). Proveri stanje pre ponovnog slanja.</string>
 

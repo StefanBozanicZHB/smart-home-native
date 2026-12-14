@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.update
 import zhb.company.smart_home.data.mqtt.SmartHomeRepository
 import zhb.company.smart_home.data.node.CommandOutcome
 import zhb.company.smart_home.data.node.NodeCommandClient
+import zhb.company.smart_home.domain.climate.AcChange
 import zhb.company.smart_home.domain.climate.AcJson
 import zhb.company.smart_home.domain.climate.AcMode
 import zhb.company.smart_home.domain.climate.AcState
@@ -32,7 +33,10 @@ class AcRepository(
 
     /** Only the fields given change; the others stay as they are on the unit. */
     suspend fun set(unit: AcUnit, power: Boolean? = null, mode: AcMode? = null, target: Int? = null): CommandOutcome =
-        commands.send(AcJson.setTopic(unit)) { id -> AcJson.setCommand(id, power, mode, target) }
+        set(unit, AcChange(power = power, mode = mode, target = target))
+
+    suspend fun set(unit: AcUnit, change: AcChange): CommandOutcome =
+        commands.send(AcJson.setTopic(unit)) { id -> AcJson.setCommand(id, change) }
 
     internal fun onMessage(topic: String, payload: String) {
         if (!topic.startsWith(AcJson.BASE)) return
