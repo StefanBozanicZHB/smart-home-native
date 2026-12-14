@@ -98,23 +98,32 @@ private fun GateDialog(gate: GateState, sending: Boolean, onIntent: (GatesIntent
                     style = MaterialTheme.typography.titleMedium,
                 )
                 gate.position?.let { LinearProgressIndicator(progress = { it / 100f }, modifier = Modifier.fillMaxWidth()) }
+                // All controls stay available whatever the shown state, as in the TMT app: a state
+                // that is late or wrong must never lock the gate out (2026-12-14, stopped at 80 %).
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     val m = Modifier.weight(1f)
-                    if (gate.phase.moving) {
-                        Button(onClick = { send(GateCommand.STOP) }, enabled = enabled, modifier = m) { Text(stringResource(R.string.gate_stop)) }
-                    } else {
-                        FilledTonalButton(onClick = { send(GateCommand.OPEN) }, enabled = enabled && gate.phase != GatePhase.OPEN, modifier = m) {
-                            Text(stringResource(R.string.gate_do_open))
-                        }
-                        FilledTonalButton(onClick = { send(GateCommand.CLOSE) }, enabled = enabled && gate.phase != GatePhase.CLOSED, modifier = m) {
-                            Text(stringResource(R.string.gate_do_close))
-                        }
+                    FilledTonalButton(onClick = { send(GateCommand.OPEN) }, enabled = enabled && gate.phase != GatePhase.OPEN, modifier = m) {
+                        Text(stringResource(R.string.gate_do_open))
+                    }
+                    FilledTonalButton(onClick = { send(GateCommand.CLOSE) }, enabled = enabled && gate.phase != GatePhase.CLOSED, modifier = m) {
+                        Text(stringResource(R.string.gate_do_close))
                     }
                 }
-                if (!gate.phase.moving && gate.phase != GatePhase.CLOSED && gate.phase != GatePhase.OPEN) {
+                if (gate.phase.moving) {
+                    Button(onClick = { send(GateCommand.STOP) }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.gate_stop))
+                    }
+                } else {
                     OutlinedButton(onClick = { send(GateCommand.STOP) }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.gate_stop))
                     }
+                }
+                OutlinedButton(
+                    onClick = { send(GateCommand.PEDESTRIAN) },
+                    enabled = enabled && gate.phase == GatePhase.CLOSED,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.gate_pedestrian))
                 }
                 Text(
                     stringResource(R.string.gate_via_cloud),

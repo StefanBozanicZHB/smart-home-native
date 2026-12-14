@@ -85,6 +85,8 @@
     <string name="gate_do_open">Otvori</string>
     <string name="gate_do_close">Zatvori</string>
     <string name="gate_stop">Zaustavi</string>
+    <string name="gate_pedestrian">Pešački prolaz</string>
+    <string name="gate_msg_ped_closed">Pešački prolaz se otvara samo iz zatvorene kapije.</string>
     <string name="gate_done">Gotovo</string>
     <string name="gate_via_cloud">Preko TMT oblaka; potrebna je internet veza kuće.</string>
     <string name="gate_msg_no_ack">Kapija nije potvrdila komandu. Proveri stanje pre ponovnog slanja.</string>

@@ -28,5 +28,6 @@ class GateJsonTest {
     fun `set command`() {
         assertEquals("""{"cmd":"open","id":"app-1"}""", GateJson.setCommand("app-1", GateCommand.OPEN))
         assertEquals("""{"cmd":"stop","id":"app-2"}""", GateJson.setCommand("app-2", GateCommand.STOP))
+        assertEquals("""{"cmd":"ped","id":"app-3"}""", GateJson.setCommand("app-3", GateCommand.PEDESTRIAN))
     }
 }

@@ -73,6 +73,7 @@ class GatesViewModel(private val repository: GateRepository) : ViewModel() {
         is CommandOutcome.Rejected -> when {
             outcome.error.startsWith("no_ack") -> R.string.gate_msg_no_ack
             outcome.error.startsWith("gate_offline") || outcome.error.startsWith("cloud_offline") -> R.string.gate_msg_offline
+            outcome.error.startsWith("ped_only_from_closed") -> R.string.gate_msg_ped_closed
             else -> R.string.gate_msg_rejected
         }
         CommandOutcome.Timeout -> R.string.gate_msg_no_ack

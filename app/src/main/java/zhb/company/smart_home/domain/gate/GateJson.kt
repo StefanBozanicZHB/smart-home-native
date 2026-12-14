@@ -19,7 +19,8 @@ enum class GatePhase(val id: String) {
     }
 }
 
-enum class GateCommand(val id: String) { OPEN("open"), CLOSE("close"), STOP("stop") }
+/** [PEDESTRIAN] opens partly, for walking through; the bridge allows it only from closed. */
+enum class GateCommand(val id: String) { OPEN("open"), CLOSE("close"), STOP("stop"), PEDESTRIAN("ped") }
 
 /**
  * Retained `bozaSub/kuca/kapija/<id>/state` from the TMT bridge on the RPi (DAS repo,
