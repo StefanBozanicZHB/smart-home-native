@@ -113,7 +113,7 @@ fun HomeScreen(
         }
     }
 
-    HomeContent(state, viewModel::onIntent, onOpenHeating, onOpenGarden, onOpenHouse, now, history = history, toLabel = toLabel, onOpenNotifications = onOpenNotifications)
+    HomeContent(state, viewModel::onIntent, onOpenHeating, onOpenGarden, onOpenHouse, now, history = history, toLabel = toLabel, onOpenNotifications = onOpenNotifications, showGates = true)
 
     if (state.showDevicesOnDialog) DevicesOnDialog(state.devicesOnList) { viewModel.onIntent(HomeIntent.DismissDevicesOnDialog) }
     if (state.showUnlockConfirm) UnlockDialog(state.frontDoor, viewModel::onIntent)
@@ -130,6 +130,8 @@ private fun HomeContent(
     history: HistoryState = HistoryState(),
     toLabel: Int = 0,
     onOpenNotifications: () -> Unit = {},
+    /** False in previews: the gates come with their own ViewModel. */
+    showGates: Boolean = false,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -146,6 +148,7 @@ private fun HomeContent(
                     HomeSection.GARDEN_HERO -> GardenHeroCard(state, onOpenGarden)
                     HomeSection.ROOM_TEMPS -> RoomTemps(state, showOutdoor = HomeSection.GARDEN_HERO !in state.sections)
                     HomeSection.DEVICES -> Devices(state, onIntent)
+                    HomeSection.GATES -> if (showGates) HomeGates()
                     HomeSection.HEATING_ROW -> CompactRow(
                         icon = Icons.Outlined.LocalFireDepartment,
                         text = stringResource(R.string.home_heating_off_row),

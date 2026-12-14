@@ -13,6 +13,7 @@ import zhb.company.smart_home.ui.heating.HeatingViewModel
 import zhb.company.smart_home.ui.heating.PipeCalibrationViewModel
 import zhb.company.smart_home.ui.heating.PipeSensorsViewModel
 import zhb.company.smart_home.ui.history.HistoryViewModel
+import zhb.company.smart_home.ui.home.GatesViewModel
 import zhb.company.smart_home.ui.home.HomeViewModel
 import zhb.company.smart_home.ui.house.HouseViewModel
 import zhb.company.smart_home.ui.mqttconnect.MqttConnectViewModel
@@ -35,6 +36,7 @@ val viewModelModule = module {
     viewModel { PipeSensorsViewModel(get(), get()) }
     viewModel { PipeCalibrationViewModel(get()) }
     viewModel { HouseViewModel(get(), get()) }
+    viewModel { GatesViewModel(get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { ConnectionsViewModel(get()) }
     viewModel { params -> NodeDetailViewModel(params.get(), get()) }
