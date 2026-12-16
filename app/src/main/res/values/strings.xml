@@ -1052,9 +1052,10 @@
     <string name="rpi_no_data">Nema podataka</string>
     <string name="rpi_no_data_detail">Stanje sa RPi-ja još nije stiglo ni preko brokera ni iz oblaka.</string>
     <string name="rpi_no_data_error">Stanje sa RPi-ja nije stiglo preko brokera, a oblak nije dostupan.</string>
-    <string name="rpi_source_live">uživo</string>
-    <string name="rpi_source_live_old">preko brokera, pre %1$s</string>
-    <string name="rpi_source_cloud">iz oblaka, pre %1$s</string>
+    <string name="rpi_source_live">Podaci direktno sa RPi-ja preko kućne mreže, pre %1$s</string>
+    <string name="rpi_source_live_old">Poslednji podaci sa RPi-ja preko kućne mreže stigli su pre %1$s</string>
+    <string name="rpi_source_cloud">Podaci iz kopije u oblaku (osvežava se na 5 min), pre %1$s</string>
+    <string name="rpi_card_more">i još %1$d (dodirni za detalje)</string>
     <string name="rpi_ago">pre %1$s</string>
     <string name="rpi_in">za %1$s</string>
     <string name="rpi_time_ago">%1$s (pre %2$s)</string>

@@ -134,8 +134,12 @@ fun RpiStatusCard(state: RpiUiState, onClick: () -> Unit) {
         }
         val now = state.nowMs
         val status = snapshot.status
-        // The worst problem first; the remaining lines are the usual vital signs.
-        assessment.problems.firstOrNull()?.let { CardLine(problemText(it, now).first, levelColor(it.level)) }
+        // Up to three problems, worst first, so the count in the chip matches what is listed;
+        // the remaining lines are the usual vital signs.
+        assessment.problems.take(CARD_PROBLEMS).forEach { CardLine(problemText(it, now).first, levelColor(it.level)) }
+        if (assessment.problems.size > CARD_PROBLEMS) {
+            CardLine(stringResource(R.string.rpi_card_more, assessment.problems.size - CARD_PROBLEMS))
+        }
         status.uptimeSeconds?.let { CardLine(stringResource(R.string.rpi_card_uptime, Durations.compact(it))) }
         if (status.services.isNotEmpty()) {
             val running = status.services.count { it.health() == ServiceHealth.OK }
@@ -372,10 +376,12 @@ private fun sourceText(snapshot: RpiSnapshot, now: Long): String {
     val age = snapshot.status.atMs?.let { Durations.compact((now - it) / 1000) } ?: NO_VALUE
     return when {
         snapshot.source == RpiSource.CLOUD -> stringResource(R.string.rpi_source_cloud, age)
-        snapshot.isFresh(now) -> stringResource(R.string.rpi_source_live)
+        snapshot.isFresh(now) -> stringResource(R.string.rpi_source_live, age)
         else -> stringResource(R.string.rpi_source_live_old, age)
     }
 }
+
+private const val CARD_PROBLEMS = 3
 
 /** A problem as a sentence and an optional detail line. */
 @Composable
