@@ -78,7 +78,7 @@ import zhb.company.smart_home.ui.history.HistoryAutoLoad
 import zhb.company.smart_home.ui.history.HistoryState
 import zhb.company.smart_home.ui.history.HistoryViewModel
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.LocalFireDepartment
@@ -134,15 +134,15 @@ private fun HouseContent(state: HouseState, onIntent: (HouseIntent) -> Unit = {}
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { ScreenHeader(title = stringResource(R.string.menu_house_combined), horizontalPadding = 0.dp) }
-        item { RoomCard(Icons.Outlined.Weekend, stringResource(R.string.home_room_ground), state.ground) }
-        item { RoomCard(Icons.Outlined.Chair, stringResource(R.string.home_room_upper), state.upper) }
-        item { SectionLabel(stringResource(R.string.house_ac_section)) }
-        item { AcPicker(state.acs, state.selectedAc) { onIntent(HouseIntent.SelectAc(it)) } }
-        state.acs.firstOrNull { it.unit == state.selectedAc }?.let { ac -> item(key = "ac") { AcCard(ac, onIntent) } }
+        item(key = "header", contentType = "header") { ScreenHeader(title = stringResource(R.string.menu_house_combined), horizontalPadding = 0.dp) }
+        item(key = "ground", contentType = "room") { RoomCard(Icons.Outlined.Weekend, stringResource(R.string.home_room_ground), state.ground) }
+        item(key = "upper", contentType = "room") { RoomCard(Icons.Outlined.Chair, stringResource(R.string.home_room_upper), state.upper) }
+        item(key = "acs", contentType = "acs") { SectionLabel(stringResource(R.string.house_ac_section)) }
+        item(key = "ac-picker", contentType = "ac-picker") { AcPicker(state.acs, state.selectedAc) { onIntent(HouseIntent.SelectAc(it)) } }
+        state.acs.firstOrNull { it.unit == state.selectedAc }?.let { ac -> item(key = "ac", contentType = "ac") { AcCard(ac, onIntent) } }
         // Controls first, charts below them.
-        item { ClimateHistoryCard(history) }
-        item { AcHistoryCard(history) }
+        item(key = "climate-history", contentType = "climate-history") { ClimateHistoryCard(history) }
+        item(key = "ac-history", contentType = "ac-history") { AcHistoryCard(history) }
     }
 }
 
@@ -307,39 +307,40 @@ private fun AcCard(ac: AcUi, onIntent: (HouseIntent) -> Unit) {
  */
 @Composable
 private fun ModeChoice(selected: AcMode?, enabled: Boolean, onSelect: (AcMode) -> Unit) {
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val tileWidth = (maxWidth - MODE_GAP * (MODES.size - 1)) / MODES.size
-        if (tileWidth / LocalDensity.current.fontScale < MODE_MIN_WIDTH) {
-            ChoiceGroup(
-                options = MODES.map { it to stringResource(modeLabel(it)) },
-                selected = selected,
-                onSelect = { mode -> mode?.let(onSelect) },
+    // From the window width, not BoxWithConstraints: that would compose the row only while the
+    // lazy list measures it.
+    val cardWidth = LocalWindowInfo.current.containerDpSize.width - CARD_INSETS
+    val tileWidth = (cardWidth - MODE_GAP * (MODES.size - 1)) / MODES.size
+    if (tileWidth / LocalDensity.current.fontScale < MODE_MIN_WIDTH) {
+        ChoiceGroup(
+            options = MODES.map { it to stringResource(modeLabel(it)) },
+            selected = selected,
+            onSelect = { mode -> mode?.let(onSelect) },
+            enabled = enabled,
+            grid = true,
+            columns = 3,
+        )
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(MODE_GAP), modifier = Modifier.fillMaxWidth().selectableGroup()) {
+        MODES.forEach { mode ->
+            val isSelected = mode == selected
+            val fg = animatedColor(if (isSelected) AppTheme.status.onActiveContainer else MaterialTheme.colorScheme.onSurface, "modeFg")
+            Surface(
+                selected = isSelected,
+                onClick = { onSelect(mode) },
                 enabled = enabled,
-                grid = true,
-                columns = 3,
-            )
-            return@BoxWithConstraints
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(MODE_GAP), modifier = Modifier.fillMaxWidth().selectableGroup()) {
-            MODES.forEach { mode ->
-                val isSelected = mode == selected
-                val fg = animatedColor(if (isSelected) AppTheme.status.onActiveContainer else MaterialTheme.colorScheme.onSurface, "modeFg")
-                Surface(
-                    selected = isSelected,
-                    onClick = { onSelect(mode) },
-                    enabled = enabled,
-                    shape = TileShape,
-                    color = animatedColor(if (isSelected) AppTheme.status.activeContainer else MaterialTheme.colorScheme.surfaceContainerHighest, "modeBg"),
-                    modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                shape = TileShape,
+                color = animatedColor(if (isSelected) AppTheme.status.activeContainer else MaterialTheme.colorScheme.surfaceContainerHighest, "modeBg"),
+                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(vertical = 8.dp),
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    ) {
-                        Icon(modeIcon(mode), contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
-                        Text(stringResource(modeLabel(mode)), style = MaterialTheme.typography.labelSmall, letterSpacing = 0.sp, color = fg, maxLines = 1)
-                    }
+                    Icon(modeIcon(mode), contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
+                    Text(stringResource(modeLabel(mode)), style = MaterialTheme.typography.labelSmall, letterSpacing = 0.sp, color = fg, maxLines = 1)
                 }
             }
         }
@@ -347,6 +348,9 @@ private fun ModeChoice(selected: AcMode?, enabled: Boolean, onSelect: (AcMode) -
 }
 
 private val MODE_GAP = 6.dp
+
+/** Screen (16 dp) and card (14 dp) padding on both sides. */
+private val CARD_INSETS = 60.dp
 
 /** Room for the longest label ("Ventilator") at font scale 1. */
 private val MODE_MIN_WIDTH = 54.dp

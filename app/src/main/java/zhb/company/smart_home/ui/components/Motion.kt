@@ -60,10 +60,12 @@ fun animatedColor(target: Color, label: String = "color"): Color =
 
 /**
  * A LazyColumn item that fades in when it appears, fades out when it goes, and slides to its new
- * place when items above it come or go. [key] must be unique and stable within the list.
+ * place when items above it come or go. [key] must be unique and stable within the list. Items that
+ * look alike share a [contentType]; by default every item is its own type, so a lazy list does not try
+ * to reuse one card for a completely different one.
  */
-fun LazyListScope.animatedItem(key: Any, content: @Composable () -> Unit) {
-    item(key = key) {
+fun LazyListScope.animatedItem(key: Any, contentType: Any = key, content: @Composable () -> Unit) {
+    item(key = key, contentType = contentType) {
         Box(
             modifier = Modifier.fillMaxWidth().animateItem(
                 fadeInSpec = tween(Motion.MEDIUM_MS),

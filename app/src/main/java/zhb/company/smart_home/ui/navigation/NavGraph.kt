@@ -121,7 +121,6 @@ fun SmartHomeNavGraph(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val connection by repository.connectionState.collectAsState()
     val pendingRoute by pendingNavigation.route.collectAsState()
 
     // A screen requested from outside (tapped notification) opens once sign-in is done.
@@ -170,7 +169,7 @@ fun SmartHomeNavGraph(
         },
     ) { padding ->
         Column(modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
-            if (currentRoute != null && currentRoute !in FLOW_ROUTES) ConnectionBanner(connection)
+            if (currentRoute != null && currentRoute !in FLOW_ROUTES) ConnectionBanner(repository.connectionState)
             NavHost(
                 navController = navController,
                 startDestination = startDestination,

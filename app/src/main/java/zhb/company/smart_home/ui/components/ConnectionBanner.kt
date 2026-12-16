@@ -18,14 +18,18 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import zhb.company.smart_home.R
 import zhb.company.smart_home.data.mqtt.MqttConnectionState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Says on every screen that the broker connection is down, so the last known values are not taken
  * for current ones. Nothing is shown while connected, nor for a drop shorter than [GRACE_MS]: the
  * app disconnects in the background and is back a moment after it is opened.
+ * The state is collected here, so that reconnect attempts recompose only the banner.
  */
 @Composable
-fun ConnectionBanner(connection: MqttConnectionState, modifier: Modifier = Modifier) {
+fun ConnectionBanner(state: StateFlow<MqttConnectionState>, modifier: Modifier = Modifier) {
+    val connection by state.collectAsStateWithLifecycle()
     val down = connection !is MqttConnectionState.Connected
     var lasting by remember { mutableStateOf(false) }
     LaunchedEffect(down) {

@@ -47,6 +47,7 @@ import zhb.company.smart_home.ui.door.DoorState
 import zhb.company.smart_home.ui.door.DoorTile
 import zhb.company.smart_home.ui.door.DoorViewModel
 import zhb.company.smart_home.ui.door.UnlockDialog
+import kotlinx.coroutines.flow.merge
 
 /**
  * "Vrata i kapije" at the top of the yard screen: the front door, then the gates the TMT bridge has
@@ -58,10 +59,7 @@ fun GateCards(viewModel: GatesViewModel = koinViewModel(), doorViewModel: DoorVi
     val door by doorViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(Unit) {
-        viewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
-    }
-    LaunchedEffect(Unit) {
-        doorViewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+        merge(viewModel.messages, doorViewModel.messages).collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
     GatesContent(state, door, viewModel::onIntent, doorViewModel::onIntent)
     if (door.confirmUnlock) UnlockDialog(door, doorViewModel::onIntent)

@@ -156,7 +156,7 @@ private fun HomeContent(
     ) {
         // Keys keep the scroll position anchored when a block above appears or disappears.
         animatedItem("header") { HomeHeader(now, toLabel, nodeOffline = state.alerts.any { it is HomeAlert.NodeOffline }, onOpenNotifications, onOpenSystem) }
-        state.alerts.forEach { alert -> animatedItem(alertKey(alert)) { HomeAlertBanner(alert) } }
+        state.alerts.forEach { alert -> animatedItem(alertKey(alert), contentType = "alert") { HomeAlertBanner(alert) } }
         state.sections.forEach { section ->
             animatedItem(section.name) {
                 when (section) {
