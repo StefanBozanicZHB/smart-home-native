@@ -60,6 +60,7 @@ import zhb.company.smart_home.ui.history.HistoryState
 import zhb.company.smart_home.ui.history.HistoryViewModel
 import zhb.company.smart_home.ui.history.SolarHistoryCard
 import zhb.company.smart_home.ui.theme.AppTheme
+import zhb.company.smart_home.ui.format.Numbers
 
 @Composable
 fun SolarScreen(viewModel: SolarViewModel = koinViewModel(), historyViewModel: HistoryViewModel = koinViewModel()) {
@@ -402,7 +403,7 @@ internal const val GRID_IDLE_W = 20.0
 internal fun power(w: Double?): String = when {
     w == null -> NO_VALUE
     abs(w) < 1000 -> "${w.roundToInt()} W"
-    else -> String.format(Locale.US, "%.2f kW", w / 1000)
+    else -> Numbers.decimal(w / 1000, 2) + " kW"
 }
 
 /** "+141 W", "−6.39 kW". */
@@ -416,14 +417,14 @@ internal fun signedPower(w: Double?): String = when {
 /** "11.55 kWh", "41.43 MWh". */
 internal fun energy(kwh: Double?): String = when {
     kwh == null -> NO_VALUE
-    kwh < 1000 -> String.format(Locale.US, "%.2f kWh", kwh)
-    else -> String.format(Locale.US, "%.2f MWh", kwh / 1000)
+    kwh < 1000 -> Numbers.decimal(kwh, 2) + " kWh"
+    else -> Numbers.decimal(kwh / 1000, 2) + " MWh"
 }
 
 internal fun number(v: Double?, decimals: Int, unit: String): String =
-    if (v == null) NO_VALUE else String.format(Locale.US, "%.${decimals}f", v).replace('-', '−') + if (unit.isEmpty()) "" else " $unit"
+    if (v == null) NO_VALUE else Numbers.decimal(v, decimals).replace('-', '−') + if (unit.isEmpty()) "" else " $unit"
 
-private fun formatKw(v: Float): String = if (v == v.toInt().toFloat()) "${v.toInt()}" else String.format(Locale.US, "%.1f", v)
+private fun formatKw(v: Float): String = if (v == v.toInt().toFloat()) "${v.toInt()}" else Numbers.decimal(v)
 
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss")
 private val CLOCK_SHORT = DateTimeFormatter.ofPattern("HH:mm")

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
@@ -138,10 +137,11 @@ private fun HouseContent(state: HouseState, onIntent: (HouseIntent) -> Unit = {}
         item { ScreenHeader(title = stringResource(R.string.menu_house_combined), horizontalPadding = 0.dp) }
         item { RoomCard(Icons.Outlined.Weekend, stringResource(R.string.home_room_ground), state.ground) }
         item { RoomCard(Icons.Outlined.Chair, stringResource(R.string.home_room_upper), state.upper) }
-        item { ClimateHistoryCard(history) }
         item { SectionLabel(stringResource(R.string.house_ac_section)) }
         item { AcPicker(state.acs, state.selectedAc) { onIntent(HouseIntent.SelectAc(it)) } }
         state.acs.firstOrNull { it.unit == state.selectedAc }?.let { ac -> item(key = "ac") { AcCard(ac, onIntent) } }
+        // Controls first, charts below them.
+        item { ClimateHistoryCard(history) }
         item { AcHistoryCard(history) }
     }
 }
@@ -256,7 +256,13 @@ private fun AcCard(ac: AcUi, onIntent: (HouseIntent) -> Unit) {
                 { m ->
                     DeviceTile(
                         Icons.Outlined.PowerSettingsNew,
-                        stringResource(R.string.house_ac_power),
+                        stringResource(
+                            when {
+                                !usable -> R.string.house_ac_power
+                                s?.power == true -> R.string.house_ac_power_on
+                                else -> R.string.house_ac_power_off
+                            },
+                        ),
                         on = s?.power == true,
                         onToggle = { change(AcChange(power = it)) },
                         modifier = m,
@@ -267,8 +273,8 @@ private fun AcCard(ac: AcUi, onIntent: (HouseIntent) -> Unit) {
             ),
         )
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.house_ac_target), style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.weight(1f))
+            // The label wraps when the font is large, so the buttons always stay on the screen.
+            Text(stringResource(R.string.house_ac_target), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             val target = s?.target
             FilledTonalIconButton(
                 onClick = { target?.let { onIntent(HouseIntent.SetAcTarget(ac.unit, it - 1)) } },
@@ -276,7 +282,7 @@ private fun AcCard(ac: AcUi, onIntent: (HouseIntent) -> Unit) {
             ) { Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.house_ac_colder)) }
             Box(contentAlignment = Alignment.Center, modifier = Modifier.widthIn(min = 64.dp)) {
                 AnimatedNumber(target, target?.let { "$it°" } ?: "--") {
-                    Text(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
             }
             FilledTonalIconButton(

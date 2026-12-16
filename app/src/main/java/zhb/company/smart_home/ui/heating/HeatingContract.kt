@@ -84,12 +84,12 @@ data class ZoneUi(
     val fault: String?,
 )
 
-/** Four pipes of the water-to-water heat pump; null = no sensor (yet). Formatted with one decimal. */
+/** Four pipes of the water-to-water heat pump; null = no sensor (yet). */
 data class PipeTemps(
-    val wellIn: String? = null,
-    val wellOut: String? = null,
-    val supply: String? = null,
-    val ret: String? = null,
+    val wellIn: Double? = null,
+    val wellOut: Double? = null,
+    val supply: Double? = null,
+    val ret: Double? = null,
 )
 
 data class NextChangeUi(val time: String, val temp: String)

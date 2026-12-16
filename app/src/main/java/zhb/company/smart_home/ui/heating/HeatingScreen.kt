@@ -74,7 +74,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
-import java.util.Locale
 import org.koin.androidx.compose.koinViewModel
 import zhb.company.smart_home.R
 import zhb.company.smart_home.data.history.HistoryPeriod
@@ -113,6 +112,9 @@ import zhb.company.smart_home.ui.history.PipeDeltaCard
 import zhb.company.smart_home.ui.history.PumpRunCard
 import zhb.company.smart_home.ui.history.RoomTargetCard
 import zhb.company.smart_home.ui.theme.AppTheme
+import zhb.company.smart_home.ui.format.Numbers
+import kotlin.math.roundToInt
+import zhb.company.smart_home.ui.format.Readings
 
 private const val TEMP_STEP_TENTHS = 1
 
@@ -394,7 +396,7 @@ private fun MeterRow(meter: HeatPumpMeter, energyHistory: HistorySeries?) {
         )
         StatTile(
             stringResource(R.string.heating_meter_today),
-            today?.let { String.format(Locale.US, "%.1f kWh", it) } ?: "--",
+            today?.let { Numbers.decimal(it) + " kWh" } ?: "--",
             Modifier.weight(1f),
         )
     }
@@ -402,7 +404,7 @@ private fun MeterRow(meter: HeatPumpMeter, energyHistory: HistorySeries?) {
 
 /** "35 W", "4.85 kW". */
 private fun formatPower(w: Double): String =
-    if (w < 1000) String.format(Locale.US, "%.0f W", w) else String.format(Locale.US, "%.2f kW", w / 1000)
+    if (w < 1000) Numbers.decimal(w, 0) + " W" else Numbers.decimal(w / 1000, 2) + " kW"
 
 @Composable
 private fun PipeGrid(pipes: PipeTemps) {
@@ -431,15 +433,16 @@ private fun PipeGrid(pipes: PipeTemps) {
 @Composable
 private fun PipeSide(
     title: String,
-    first: Pair<String, String?>,
-    second: Pair<String, String?>,
+    first: Pair<String, Double?>,
+    second: Pair<String, Double?>,
     container: androidx.compose.ui.graphics.Color,
     onContainer: androidx.compose.ui.graphics.Color,
     modifier: Modifier = Modifier,
 ) {
-    val a = first.second?.toDoubleOrNull()
-    val b = second.second?.toDoubleOrNull()
-    val delta = if (a != null && b != null) String.format(java.util.Locale.US, "%.1f", kotlin.math.abs(a - b)) else null
+    // From the rounded values, so that the difference matches the two numbers shown.
+    val a = first.second?.let { (it * 10).roundToInt() }
+    val b = second.second?.let { (it * 10).roundToInt() }
+    val delta = if (a != null && b != null) formatTenths(kotlin.math.abs(a - b)) else null
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             listOfNotNull(title, delta?.let { stringResource(R.string.heating_delta, it) }).joinToString(" · "),
@@ -451,7 +454,7 @@ private fun PipeSide(
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                     Text(label, style = MaterialTheme.typography.labelMedium, color = if (value != null) onContainer else MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        if (value != null) "$value°" else "—",
+                        if (value != null) "${Readings.temperature(value)}°" else "—",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (value != null) onContainer else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -845,7 +848,7 @@ private val PreviewToday = HeatingState(
     outdoorTemp = "3.5", mainSwitch = true, pump = true, demand = true, flowTemp = "34.3",
     nodeTime = "21:35", nodeIsWeekend = false,
     lastPumpChange = PumpChangeUi(on = true, source = "thermostat", minutesAgo = 12),
-    pipes = PipeTemps(supply = "34.3"),
+    pipes = PipeTemps(supply = 34.3),
     meter = HeatPumpMeter(powerW = 4850.0, energyKwh = 16372.4, meterOk = true, running = true),
     pumpStatus = HeatPumpStatus.Running(minutes = 12, demand = true, minRunLeftMinutes = null),
     nextChange = NextChangeUi("22:30", "19.5"),
@@ -871,7 +874,7 @@ private fun HeatingFuturePreview() {
         Surface {
             HeatingContent(
                 PreviewToday.copy(
-                    pipes = PipeTemps(wellIn = "11.2", wellOut = "8.1", supply = "34.3", ret = "29.7"),
+                    pipes = PipeTemps(wellIn = 11.2, wellOut = 8.1, supply = 34.3, ret = 29.7),
                     zones = PreviewToday.zones + ZoneUi("upper", "22.4", "21.0", 22.4, 210, demand = false, fault = null),
                 ),
                 onIntent = {},

@@ -46,6 +46,7 @@ import zhb.company.smart_home.ui.components.TileGrid
 import zhb.company.smart_home.ui.components.Tone
 import zhb.company.smart_home.ui.components.adaptiveColumns
 import zhb.company.smart_home.ui.format.Durations
+import zhb.company.smart_home.ui.format.Numbers
 
 /** Daily heating reports from the RPi, newest first. */
 @Composable
@@ -265,7 +266,7 @@ private val DAY_FORMAT = DateTimeFormatter.ofPattern("EEEE, d. M. yyyy.", Locale
 internal fun formatDay(date: String): String =
     runCatching { LocalDate.parse(date).format(DAY_FORMAT).replaceFirstChar { it.uppercase() } }.getOrDefault(date)
 
-private fun num(v: Double, decimals: Int) = String.format(Locale.US, "%.${decimals}f", v)
+private fun num(v: Double, decimals: Int) = Numbers.decimal(v, decimals)
 private fun temp(v: Double?) = v?.let { num(it, 1) + "°" } ?: "–"
 private fun pct(v: Double?) = v?.let { num(it, 0) + " %" } ?: "–"
 private fun range(min: Double?, max: Double?) = if (min != null && max != null) "${num(min, 1)}–${num(max, 1)}°" else null

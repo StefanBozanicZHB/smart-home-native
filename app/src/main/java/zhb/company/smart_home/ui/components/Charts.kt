@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
 import kotlin.math.floor
 import zhb.company.smart_home.ui.theme.AppTheme
+import zhb.company.smart_home.ui.format.Numbers
 
 /**
  * Small charts (no chart library). Points are spaced evenly by index; a null value is a gap.
@@ -561,4 +562,4 @@ fun niceCeil(v: Float): Float {
     }
 }
 
-fun formatAxis(v: Float): String = if (v == floor(v)) v.toInt().toString() else String.format(java.util.Locale.ROOT, "%.1f", v)
+fun formatAxis(v: Float): String = if (v == floor(v)) v.toInt().toString() else Numbers.decimal(v)

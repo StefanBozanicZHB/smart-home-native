@@ -99,10 +99,10 @@ class HeatingViewModel(
             flowTemp = Readings.temperature(live?.pipes?.supply),
             pipes = live?.pipes?.let { p ->
                 PipeTemps(
-                    wellIn = p.wellIn?.let(Readings::temperature),
-                    wellOut = p.wellOut?.let(Readings::temperature),
-                    supply = p.supply?.let(Readings::temperature),
-                    ret = p.ret?.let(Readings::temperature),
+                    wellIn = p.wellIn,
+                    wellOut = p.wellOut,
+                    supply = p.supply,
+                    ret = p.ret,
                 )
             } ?: PipeTemps(),
             // The last retained values say nothing while the node or the connection is down.

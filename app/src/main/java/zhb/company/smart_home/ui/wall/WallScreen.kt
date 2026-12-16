@@ -227,11 +227,6 @@ private fun Big(text: String, size: TextUnit, color: Color = LocalWallColors.cur
     }
 }
 
-/** Serbian decimal comma for the wall's numbers: "22.9" → "22,9". */
-private fun comma(value: String) = value.replace('.', ',')
-
-private fun comma(value: Double) = comma(Readings.temperature(value))
-
 // ---------------------------------------------------------------- left: clock
 
 /** The clock panel; only the digits change every second, the date once a day. */
@@ -315,13 +310,13 @@ private fun WeatherPanel(
             Spacer(Modifier.width(12.dp))
             val measured = outdoor.measured != NO_VALUE
             if (measured) {
-                Big("${comma(outdoor.measured)}°", 56.sp, color = if (outdoor.staleSinceMs != null) c.muted else c.fg)
+                Big("${outdoor.measured}°", 56.sp, color = if (outdoor.staleSinceMs != null) c.muted else c.fg)
             } else {
                 // No reading from Node 2: a dash, and the forecast's temperature in muted text.
                 Row(verticalAlignment = Alignment.Bottom) {
                     Big("–", 56.sp)
                     forecast?.currentTemperature?.let {
-                        Text(" ${comma(it)}°", color = c.muted, style = TextStyle(fontFamily = Condensed, fontSize = 26.sp), modifier = Modifier.padding(bottom = 6.dp))
+                        Text(" ${Readings.temperature(it)}°", color = c.muted, style = TextStyle(fontFamily = Condensed, fontSize = 26.sp), modifier = Modifier.padding(bottom = 6.dp))
                     }
                 }
             }
@@ -489,7 +484,7 @@ private fun RoomsPanel(rooms: List<WallRoom>) {
                     val valueColor = if (stale) c.muted else c.fg
                     // Humidity large too (in winter the heating dries the air), a step below the temperature.
                     Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        Big(comma(room.temperature), 40.sp, color = valueColor, unit = "°")
+                        Big(room.temperature, 40.sp, color = valueColor, unit = "°")
                         Big(room.humidity, 28.sp, color = valueColor, unit = " %")
                     }
                     val comfort = humidityComfort(room.humidity)
@@ -694,7 +689,7 @@ private fun HeatingPanel(h: WallHeating, nowMs: Long) {
             Spacer(Modifier.weight(1f))
             Text(
                 pluralStringResource(R.plurals.wall_heating_cycles, h.today.cycles, h.today.cycles) + " · " +
-                    stringResource(R.string.wall_heating_flow, comma(h.flowTemp)),
+                    stringResource(R.string.wall_heating_flow, h.flowTemp),
                 color = c.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp),
             )
         }
@@ -769,7 +764,7 @@ private fun YardPanel(yard: WallYard?, modifier: Modifier) {
         )
         KeyValue(
             stringResource(R.string.wall_yard_pool),
-            if (yard.poolTemperature == NO_VALUE) NO_VALUE else "${comma(yard.poolTemperature)}°",
+            if (yard.poolTemperature == NO_VALUE) NO_VALUE else "${yard.poolTemperature}°",
             first = false,
             valueColor = if (yard.poolStaleSinceMs != null) c.muted else c.fg,
         )

@@ -29,12 +29,12 @@ import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import java.util.Locale
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import zhb.company.smart_home.MainActivity
 import zhb.company.smart_home.R
 import zhb.company.smart_home.ui.format.Readings
+import zhb.company.smart_home.ui.format.Numbers
 
 /**
  * Home screen widget: outdoor, ground floor and upper floor temperature and whether the heat pump
@@ -107,7 +107,7 @@ private fun Reading(label: String, value: Float?, modifier: GlanceModifier, wide
     Column(modifier = modifier) {
         Text(label, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp), maxLines = 1)
         Text(
-            value?.let { String.format(Locale.ROOT, "%.1f°", it) } ?: "--",
+            value?.let { Numbers.decimal(it) + "°" } ?: "--",
             style = TextStyle(
                 color = if (stale) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
                 fontSize = if (wide) 22.sp else 17.sp,

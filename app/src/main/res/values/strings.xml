@@ -142,6 +142,7 @@
     <string name="timer">Tajmer</string>
     <string name="timer_left">još %1$s</string>
     <string name="timer_off_in">Ugasi za %1$s</string>
+    <string name="timer_none">Bez tajmera</string>
     <string name="timer_desc">Tajmer: %1$s</string>
     <string name="garden_waiting">čeka čvor…</string>
     <string name="garden_minutes_short">%1$d min</string>
@@ -417,7 +418,9 @@
     <string name="history_ac_total">Ukupno rada: %1$s</string>
     <string name="house_ac_room">U sobi</string>
     <string name="house_ac_room_detail">senzor klime</string>
-    <string name="house_ac_power">Klima radi</string>
+    <string name="house_ac_power">Klima</string>
+    <string name="house_ac_power_on">Uključena</string>
+    <string name="house_ac_power_off">Isključena</string>
     <string name="house_ac_target">Zadata temperatura</string>
     <string name="house_ac_colder">Hladnije</string>
     <string name="house_ac_warmer">Toplije</string>

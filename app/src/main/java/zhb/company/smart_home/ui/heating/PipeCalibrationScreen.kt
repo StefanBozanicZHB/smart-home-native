@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.util.Locale
 import org.koin.androidx.compose.koinViewModel
 import zhb.company.smart_home.R
 import zhb.company.smart_home.domain.heating.BusSensor
@@ -48,6 +47,7 @@ import zhb.company.smart_home.ui.components.DashboardCard
 import zhb.company.smart_home.ui.components.ScreenHeader
 import zhb.company.smart_home.ui.components.Tone
 import zhb.company.smart_home.ui.format.Readings
+import zhb.company.smart_home.ui.format.Numbers
 
 @Composable
 fun PipeCalibrationScreen(onDone: () -> Unit, viewModel: PipeCalibrationViewModel = koinViewModel()) {
@@ -122,8 +122,8 @@ private fun ResultCard(state: PipeCalibrationState, onIntent: (PipeCalibrationIn
     DashboardCard {
         when (val result = state.result) {
             is PipeCalibration.Result.Proposal -> {
-                Text(stringResource(R.string.calibration_reference, String.format(Locale.US, "%.2f", result.reference)), style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.calibration_spread, String.format(Locale.US, "%.2f", result.spread)), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.calibration_reference, Numbers.decimal(result.reference, 2)), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.calibration_spread, Numbers.decimal(result.spread, 2)), style = MaterialTheme.typography.bodyMedium)
                 if (result.spreadTooLarge) AlertBanner(Icons.Outlined.WarningAmber, stringResource(R.string.calibration_spread_warning), Tone.WARNING)
                 if (result.rows.isEmpty()) {
                     Text(stringResource(R.string.calibration_no_rows), style = MaterialTheme.typography.bodyMedium)
@@ -134,7 +134,7 @@ private fun ResultCard(state: PipeCalibrationState, onIntent: (PipeCalibrationIn
                         Text(
                             stringResource(
                                 R.string.calibration_row,
-                                String.format(Locale.US, "%.2f", row.meanRaw),
+                                Numbers.decimal(row.meanRaw, 2),
                                 PipeSensorRules.formatOffset(row.currentOffsetHundredths),
                                 PipeSensorRules.formatOffset(row.proposedOffsetHundredths),
                             ),

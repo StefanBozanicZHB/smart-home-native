@@ -220,9 +220,10 @@ fun BigValue(text: String, modifier: Modifier = Modifier, color: Color = Color.U
 
 /**
  * Automatic switch-off of a [DeviceTile]: [choices] in minutes, [leftSeconds] while it counts down.
- * [onPick] switches the device on (or keeps it on) for the chosen minutes.
+ * [onPick] switches the device on (or keeps it on) for the chosen minutes; null keeps it on without
+ * a timer.
  */
-class TileTimer(val choices: List<Int>, val leftSeconds: Int?, val onPick: (Int) -> Unit)
+class TileTimer(val choices: List<Int>, val leftSeconds: Int?, val onPick: (Int?) -> Unit)
 
 /**
  * A switchable device. The whole tile toggles; it is highlighted while on. When [enabled] is false
@@ -323,6 +324,15 @@ private fun TimerButton(timer: TileTimer, deviceLabel: String, on: Boolean, enab
                     onClick = {
                         open = false
                         timer.onPick(minutes)
+                    },
+                )
+            }
+            if (left != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.timer_none)) },
+                    onClick = {
+                        open = false
+                        timer.onPick(null)
                     },
                 )
             }

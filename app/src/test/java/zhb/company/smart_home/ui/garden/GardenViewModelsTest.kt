@@ -190,4 +190,23 @@ class GardenViewModelsTest {
         assertTrue(f.garden.state.value.slow.isEmpty())
         assertEquals(GardenMessage.Timeout, f.garden.state.value.message)
     }
+
+    @Test
+    fun `removing the timer keeps the output on and sends no minutes`() = runTest {
+        val f = fixture()
+        f.mqtt.connect("token")
+        f.deliver("state", state().replace(""""pump":false""", """"pump":true,"pump_left":1800"""))
+        runCurrent()
+        assertEquals(1800, f.garden.state.value.fountainPumpLeftSeconds)
+
+        // The node replaces the timer with every command; no minutes = no timer (zhb_output.h).
+        f.garden.onIntent(GardenIntent.SetFountainPump(true, null))
+        runCurrent()
+        assertEquals("""{"on":true,"id":"id-1"}""", f.sent("fountain/pump/set").single().payload)
+        f.deliver("state", state().replace(""""pump":false""", """"pump":true,"pump_left":null"""))
+        f.deliver("result", """{"cmd":"fountain/pump/set","id":"id-1","ok":true}""", retained = false)
+        runCurrent()
+        assertTrue(f.garden.state.value.fountainPumpOn)
+        assertNull(f.garden.state.value.fountainPumpLeftSeconds)
+    }
 }

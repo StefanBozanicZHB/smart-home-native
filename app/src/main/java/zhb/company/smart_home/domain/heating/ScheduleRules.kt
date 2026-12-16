@@ -24,10 +24,10 @@ object TimeOfDay {
     }
 }
 
-/** 215 -> "21.5", -5 -> "-0.5". */
+/** For display, with the decimal comma: 215 -> "21,5", -5 -> "-0,5". */
 fun formatTenths(tenths: Int): String {
     val sign = if (tenths < 0) "-" else ""
-    return "$sign${abs(tenths) / 10}.${abs(tenths) % 10}"
+    return "$sign${abs(tenths) / 10},${abs(tenths) % 10}"
 }
 
 /** Why a day program or hysteresis would be rejected. Mirrors the firmware's checks (heating_config.cpp). */

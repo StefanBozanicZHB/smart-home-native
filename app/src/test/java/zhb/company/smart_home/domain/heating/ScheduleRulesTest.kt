@@ -21,10 +21,10 @@ class ScheduleRulesTest {
 
     @Test
     fun `tenths formatting`() {
-        assertEquals("21.5", formatTenths(215))
-        assertEquals("0.0", formatTenths(0))
-        assertEquals("5.0", formatTenths(50))
-        assertEquals("-0.5", formatTenths(-5))
+        assertEquals("21,5", formatTenths(215))
+        assertEquals("0,0", formatTenths(0))
+        assertEquals("5,0", formatTenths(50))
+        assertEquals("-0,5", formatTenths(-5))
     }
 
     @Test

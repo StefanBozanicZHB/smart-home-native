@@ -17,6 +17,6 @@ class DurationsTest {
 
     @Test
     fun `kilobytes with one decimal`() {
-        assertEquals("26.9 KB", Durations.kilobytes(27_560))
+        assertEquals("26,9 KB", Durations.kilobytes(27_560))
     }
 }

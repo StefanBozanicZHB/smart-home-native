@@ -6,7 +6,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToInt
 import zhb.company.smart_home.R
 
@@ -24,7 +23,7 @@ object Readings {
     fun temperature(raw: String?): String = temperature(raw?.trim()?.toDoubleOrNull())
 
     fun temperature(value: Double?): String =
-        if (value == null || value.isNaN() || value.isInfinite()) NO_VALUE else String.format(Locale.US, "%.1f", value)
+        if (value == null || value.isNaN() || value.isInfinite()) NO_VALUE else Numbers.decimal(value)
 
     /** "45.2" -> "45"; invalid -> "--". */
     fun percent(raw: String?): String {

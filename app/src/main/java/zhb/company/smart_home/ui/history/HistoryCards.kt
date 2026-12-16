@@ -65,6 +65,7 @@ import zhb.company.smart_home.ui.components.Sparkline
 import zhb.company.smart_home.ui.components.XTick
 import zhb.company.smart_home.ui.format.Durations
 import zhb.company.smart_home.ui.theme.AppTheme
+import zhb.company.smart_home.ui.format.Numbers
 
 private val SR = Locale.forLanguageTag("sr-Latn")
 
@@ -212,7 +213,7 @@ fun PipeDeltaCard(state: HistoryState) {
     }
 }
 
-private fun formatDelta(v: Float) = if (v == kotlin.math.floor(v)) v.toInt().toString() else String.format(SR, "%.1f", v)
+private fun formatDelta(v: Float) = if (v == kotlin.math.floor(v)) v.toInt().toString() else Numbers.decimal(v)
 
 /** Heating screen: pump run time per hour (24 h) or per day (7 / 30 days) and the outdoor mean. */
 @Composable
@@ -266,7 +267,7 @@ fun PumpRunCard(state: HistoryState) {
             if (period != HistoryPeriod.DAY) {
                 val dd = remember(period, monthDoc) { HistoryCharts.hoursPerDegreeDay(monthDoc, if (period == HistoryPeriod.WEEK) 7 else 30) }
                 dd?.ratio?.takeIf { dd.runHours > 0f }?.let { r ->
-                    ChartReadout(stringResource(R.string.history_degree_days, String.format(SR, "%.2f", r), String.format(SR, "%.0f", dd.degreeDays)))
+                    ChartReadout(stringResource(R.string.history_degree_days, Numbers.decimal(r, 2), Numbers.decimal(dd.degreeDays, 0)))
                 }
             }
         }
@@ -428,7 +429,7 @@ fun AcHistoryCard(state: HistoryState) {
                 ChartReadout(
                     stringResource(
                         R.string.history_ac_total,
-                        visible.joinToString(" · ") { (u, s) -> u.label + " " + String.format(SR, "%.1f h", s.avg.sumOf { (it ?: 0f).toDouble() } * pointHours) },
+                        visible.joinToString(" · ") { (u, s) -> u.label + " " + (Numbers.decimal(s.avg.sumOf { (it ?: 0f).toDouble() } * pointHours) + " h") },
                     ),
                 )
             }
@@ -478,7 +479,7 @@ fun AvailabilityCard(state: HistoryState, nodes: List<Pair<String, String>>) {
         val known = days.mapNotNull { it.second }
         val avg = known.average() * 100
         val label = nodes.firstOrNull { it.first == node }?.second ?: node
-        ChartReadout(stringResource(R.string.history_availability_caption, label, String.format(SR, "%.1f", avg)))
+        ChartReadout(stringResource(R.string.history_availability_caption, label, Numbers.decimal(avg)))
     }
 }
 
@@ -610,7 +611,7 @@ fun xTicks(times: List<Long>, endMs: Long, zone: ZoneId = ZoneId.systemDefault()
     }
 }
 
-private fun temp(v: Float) = String.format(SR, "%.1f°", v)
+private fun temp(v: Float) = Numbers.decimal(v) + "°"
 
 private fun humidityText(v: Float?): String = if (v == null) "–" else v.toInt().toString() + " %"
 
@@ -678,7 +679,7 @@ fun SolarHistoryCard(state: HistoryState) {
         LineChart(
             lines = lines,
             xTicks = ticks,
-            leftFormat = { if (it == it.toInt().toFloat()) "${it.toInt()}" else String.format(Locale.US, "%.1f", it) },
+            leftFormat = { if (it == it.toInt().toFloat()) "${it.toInt()}" else Numbers.decimal(it) },
             leftBounds = 0f..10_000f,
             selected = i,
             onSelect = { selected = it },
@@ -689,7 +690,7 @@ fun SolarHistoryCard(state: HistoryState) {
         if (i != null) {
             ChartReadout(
                 visible.joinToString(" · ") { (w, s) ->
-                    w.label + " " + (s.avg.getOrNull(i)?.let { v -> if (daily) String.format(Locale.US, "%.1f kWh", v) else String.format(Locale.US, "%.2f kW", v / 1000f) } ?: "–")
+                    w.label + " " + (s.avg.getOrNull(i)?.let { v -> if (daily) Numbers.decimal(v) + " kWh" else Numbers.decimal(v / 1000f, 2) + " kW" } ?: "–")
                 },
             )
         } else {
@@ -704,7 +705,7 @@ fun SolarHistoryCard(state: HistoryState) {
                     R.string.solar_history_total,
                     visible.joinToString(" · ") { (w, s) ->
                         val kwh = if (daily) s.avg.sumOf { (it ?: 0f).toDouble() } else s.avg.sumOf { (it ?: 0f).toDouble() } * pointHours / 1000.0
-                        w.label + " " + String.format(Locale.US, "%.1f kWh", kwh)
+                        w.label + " " + (Numbers.decimal(kwh) + " kWh")
                     },
                 ),
             )

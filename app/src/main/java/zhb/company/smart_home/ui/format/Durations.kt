@@ -1,6 +1,5 @@
 package zhb.company.smart_home.ui.format
 
-import java.util.Locale
 
 /** Compact, language-neutral units for diagnostics (uptime, free memory). */
 object Durations {
@@ -20,5 +19,5 @@ object Durations {
     }
 
     /** 27_560 → "26.9 KB". */
-    fun kilobytes(bytes: Long): String = String.format(Locale.US, "%.1f KB", bytes / 1024.0)
+    fun kilobytes(bytes: Long): String = Numbers.decimal(bytes / 1024.0) + " KB"
 }
