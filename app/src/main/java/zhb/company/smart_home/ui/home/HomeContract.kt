@@ -6,12 +6,8 @@ import zhb.company.smart_home.ui.format.NO_VALUE
 import zhb.company.smart_home.domain.solar.SolarPhase
 import zhb.company.smart_home.ui.house.AcUi
 
-/** Something wrong right now; shown at the top of the home screen until it is resolved. */
+/** Something wrong right now; shown at the top of the home screen until it is resolved (a lost connection: `ConnectionBanner`). */
 sealed interface HomeAlert {
-    data object NotConnected : HomeAlert
-
-    /** The connection dropped and the app is reconnecting by itself. */
-    data class Reconnecting(val attempt: Int) : HomeAlert
     data class NodeOffline(val label: String, val lastWill: Boolean) : HomeAlert
 
     /** Heating is in safe mode (pump off); [reason] is the firmware reason code. */
@@ -46,7 +42,6 @@ data class SolarSummary(
 )
 
 data class HomeState(
-    val connected: Boolean = false,
     val alerts: List<HomeAlert> = emptyList(),
     val sections: List<HomeSection> = HomeLayout.sections(
         HomeSignals(false, false, false),

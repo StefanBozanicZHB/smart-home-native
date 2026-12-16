@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Grass
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Notifications
@@ -89,6 +88,13 @@ import zhb.company.smart_home.domain.climate.AcState
 import zhb.company.smart_home.domain.climate.AcUnit
 import zhb.company.smart_home.ui.house.AcUi
 import zhb.company.smart_home.ui.house.acStatus
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
 
 @Composable
 fun HomeScreen(
@@ -97,6 +103,7 @@ fun HomeScreen(
     onOpenHouse: () -> Unit,
     onOpenSolar: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
+    onOpenSystem: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel(),
     inbox: NotificationInbox = koinInject(),
     historyViewModel: HistoryViewModel = koinViewModel(),
@@ -123,7 +130,7 @@ fun HomeScreen(
         }
     }
 
-    HomeContent(state, viewModel::onIntent, onOpenHeating, onOpenGarden, onOpenHouse, now, history = history, toLabel = toLabel, onOpenNotifications = onOpenNotifications, onOpenSolar = onOpenSolar)
+    HomeContent(state, viewModel::onIntent, onOpenHeating, onOpenGarden, onOpenHouse, now, history = history, toLabel = toLabel, onOpenNotifications = onOpenNotifications, onOpenSolar = onOpenSolar, onOpenSystem = onOpenSystem)
 
     if (state.showDevicesOnDialog) DevicesOnDialog(state.devicesOnList) { viewModel.onIntent(HomeIntent.DismissDevicesOnDialog) }
 }
@@ -140,6 +147,7 @@ private fun HomeContent(
     toLabel: Int = 0,
     onOpenNotifications: () -> Unit = {},
     onOpenSolar: () -> Unit = {},
+    onOpenSystem: () -> Unit = {},
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -147,7 +155,7 @@ private fun HomeContent(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Keys keep the scroll position anchored when a block above appears or disappears.
-        animatedItem("header") { HomeHeader(state.connected, now, toLabel, onOpenNotifications) }
+        animatedItem("header") { HomeHeader(now, toLabel, nodeOffline = state.alerts.any { it is HomeAlert.NodeOffline }, onOpenNotifications, onOpenSystem) }
         state.alerts.forEach { alert -> animatedItem(alertKey(alert)) { HomeAlertBanner(alert) } }
         state.sections.forEach { section ->
             animatedItem(section.name) {
@@ -192,7 +200,7 @@ private fun HomeContent(
 }
 
 @Composable
-private fun HomeHeader(connected: Boolean, now: LocalDateTime, toLabel: Int = 0, onOpenNotifications: () -> Unit = {}) {
+private fun HomeHeader(now: LocalDateTime, toLabel: Int, nodeOffline: Boolean, onOpenNotifications: () -> Unit, onOpenSystem: () -> Unit) {
     val greeting = stringResource(
         when (now.hour) {
             in 5..11 -> R.string.home_greeting_morning
@@ -202,18 +210,31 @@ private fun HomeHeader(connected: Boolean, now: LocalDateTime, toLabel: Int = 0,
     )
     val date = now.format(HEADER_DATE).replaceFirstChar { it.titlecase(SR) }
     ScreenHeader(title = greeting, subtitle = date, horizontalPadding = 0.dp) {
-        BadgedBox(
-            badge = { if (toLabel > 0) Badge { Text(toLabel.toString()) } },
-            modifier = Modifier.padding(end = 4.dp),
-        ) {
-            IconButton(onClick = onOpenNotifications) {
-                Icon(Icons.Outlined.Notifications, contentDescription = stringResource(R.string.inbox_title))
-            }
+        // Pulled right so that the last icon lines up with the cards below.
+        Row(modifier = Modifier.offset(x = 12.dp)) {
+            BadgedIconButton(
+                Icons.Outlined.Notifications, stringResource(R.string.inbox_title), onOpenNotifications,
+                badge = { if (toLabel > 0) Badge { Text(toLabel.toString()) } },
+            )
+            BadgedIconButton(
+                Icons.Outlined.Memory,
+                stringResource(if (nodeOffline) R.string.home_system_node_offline else R.string.system_title),
+                onOpenSystem,
+                badge = { if (nodeOffline) Badge(containerColor = AppTheme.status.warning) },
+            )
         }
-        StatusChip(
-            text = stringResource(if (connected) R.string.home_connected else R.string.home_disconnected),
-            tone = if (connected) Tone.ACTIVE else Tone.DANGER,
-        )
+    }
+}
+
+/**
+ * An icon button with its badge on the icon. Around the whole button the badge would sit at the
+ * corner of the 48 dp touch target, inside it the button's round shape would cut it off.
+ */
+@Composable
+private fun BadgedIconButton(icon: ImageVector, description: String, onClick: () -> Unit, badge: @Composable () -> Unit) {
+    Box(contentAlignment = Alignment.Center) {
+        IconButton(onClick = onClick) { Icon(icon, contentDescription = description) }
+        BadgedBox(badge = { badge() }) { Spacer(modifier = Modifier.size(24.dp)) }
     }
 }
 
@@ -252,18 +273,6 @@ private fun alertKey(alert: HomeAlert): String = when (alert) {
 @Composable
 private fun HomeAlertBanner(alert: HomeAlert) {
     when (alert) {
-        HomeAlert.NotConnected -> AlertBanner(
-            Icons.Outlined.CloudOff,
-            stringResource(R.string.home_alert_not_connected),
-            Tone.DANGER,
-            detail = stringResource(R.string.home_alert_not_connected_detail),
-        )
-        is HomeAlert.Reconnecting -> AlertBanner(
-            Icons.Outlined.CloudOff,
-            stringResource(R.string.home_alert_reconnecting),
-            Tone.WARNING,
-            detail = if (alert.attempt > 1) stringResource(R.string.home_alert_reconnecting_attempt, alert.attempt) else null,
-        )
         is HomeAlert.NodeOffline -> AlertBanner(
             Icons.Outlined.WarningAmber,
             stringResource(if (alert.lastWill) R.string.home_alert_node_last_will else R.string.home_alert_node_offline, alert.label),
@@ -434,7 +443,6 @@ private fun DevicesOnDialog(devices: List<String>, onDismiss: () -> Unit) {
 // ---- previews ------------------------------------------------------------------------------------
 
 private val PreviewWinter = HomeState(
-    connected = true,
     alerts = listOf(HomeAlert.NodeOffline("Ulazna vrata", lastWill = false)),
     sections = HomeLayout.sections(HomeSignals(true, false, false, devicesOn = true, acsOn = true)),
     solar = SolarSummary(SolarPhase.STANDBY, 0.0, 20.05, -6270.0),
@@ -449,7 +457,6 @@ private val PreviewWinter = HomeState(
 )
 
 private val PreviewSummer = HomeState(
-    connected = true,
     sections = HomeLayout.sections(HomeSignals(false, true, false, devicesOn = true, acsOn = true)),
     solar = SolarSummary(SolarPhase.PRODUCING, 6420.0, 38.4, 5130.0),
     heating = HeatingSummary(online = true, mainSwitch = false),
@@ -464,7 +471,7 @@ private val PreviewSummer = HomeState(
 @Composable
 private fun HomeWinterPreview() {
     zhb.company.smart_home.ui.theme.SmartHomeTheme(darkTheme = false) {
-        Surface { HomeContent(PreviewWinter, {}, {}, {}, {}, LocalDateTime.of(2026, 11, 19, 21, 35)) }
+        Surface { HomeContent(PreviewWinter, {}, {}, {}, {}, LocalDateTime.of(2026, 11, 19, 21, 35), toLabel = 11) }
     }
 }
 

@@ -31,6 +31,11 @@
     <string name="home_greeting_morning">Dobro jutro</string>
     <string name="home_greeting_day">Dobar dan</string>
     <string name="home_greeting_evening">Dobro veče</string>
+    <string name="connection_none">Nema veze sa serverom</string>
+    <string name="connection_reconnecting">Veza je prekinuta, ponovo se povezujem…</string>
+    <string name="connection_old_data">Prikazani su poslednji poznati podaci.</string>
+    <string name="connection_attempt">Pokušaj %1$d. Prikazani su poslednji poznati podaci.</string>
+    <string name="home_system_node_offline">Sistem, neki čvor je oflajn</string>
     <string name="home_connected">Povezano</string>
     <string name="home_disconnected">Nije povezano</string>
     <string name="home_outdoor">Napolju</string>
@@ -40,10 +45,6 @@
     <string name="home_heating">Grejanje</string>
     <string name="home_pool_pump">Pumpa bazena</string>
     <string name="home_pool_heating">Grejanje bazena</string>
-    <string name="home_alert_not_connected">Nema veze sa serverom</string>
-    <string name="home_alert_not_connected_detail">Prikazani podaci možda nisu tačni.</string>
-    <string name="home_alert_reconnecting">Veza je prekinuta, ponovo se povezujem…</string>
-    <string name="home_alert_reconnecting_attempt">Pokušaj %1$d. Podaci se osvežavaju kad se veza vrati.</string>
     <string name="home_alert_node_offline">%1$s: čvor se ne javlja</string>
     <string name="home_alert_node_last_will">%1$s: veza prekinuta</string>
     <string name="home_alert_safe_mode">Grejanje je u bezbednom režimu, pumpa ne radi</string>
@@ -58,7 +59,6 @@
     <string name="home_tab_heating">Grejanje</string>
     <string name="home_tab_garden">Dvorište</string>
     <string name="home_tab_house">Kuća</string>
-    <string name="home_tab_system">Sistem</string>
     <string name="home_room_ground">Prizemlje</string>
     <string name="home_room_upper">Sprat</string>
     <string name="home_next_watering">Sledeće zalivanje</string>
@@ -295,7 +295,6 @@
     <string name="heating_safe_sensor_offline">Senzor sobne temperature je oflajn.</string>
     <string name="heating_safe_room_temp_stale">Nema sobne temperature duže od 10 min.</string>
     <string name="heating_safe_unknown">Razlog: %1$s</string>
-    <string name="heating_not_connected">Nema veze sa MQTT serverom.</string>
     <string name="heating_node_offline">Čvor za grejanje je oflajn.</string>
     <string name="heating_waiting_for_node">Čekam podatke sa čvora %1$s…</string>
     <string name="heating_refresh">Osveži</string>

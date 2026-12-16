@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
@@ -126,7 +125,6 @@ private fun PipeSensorsContent(state: PipeSensorsState, onIntent: (PipeSensorsIn
                 }
             }
         }
-        if (!state.connected) animatedItem("sensors-2") { AlertBanner(Icons.Outlined.WarningAmber, stringResource(R.string.heating_not_connected), Tone.DANGER) }
         if (state.loading) {
             animatedItem("sensors-3") { AlertBanner(Icons.Outlined.HourglassEmpty, stringResource(R.string.sensors_waiting, state.nodeId), Tone.NEUTRAL) }
             return@LazyColumn

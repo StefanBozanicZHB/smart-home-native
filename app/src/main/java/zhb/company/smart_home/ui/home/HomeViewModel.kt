@@ -106,8 +106,7 @@ class HomeViewModel(
         val devicesOn = Node1Devices.onLabels(yardState) + Node2Devices.onLabels(lights) + Node6Json.onLabels(pool)
         val acsOn = AcUnit.entries.map { AcUi(it, acStates[it]) }.filter { it.on }
         return HomeState(
-            connected = connected,
-            alerts = alerts(home, connection, heating),
+            alerts = if (connected) alerts(home, heating) else emptyList(),
             sections = HomeLayout.sections(
                 HomeSignals(
                     heatingMainSwitch = heatingSummary.mainSwitch,
@@ -168,14 +167,8 @@ class HomeViewModel(
         )
     }
 
-    /** Most fundamental first: no connection hides everything else, it would all be stale. */
-    private fun alerts(home: SmartHomeState, connection: MqttConnectionState, heating: Node5Snapshot): List<HomeAlert> {
-        when (connection) {
-            is MqttConnectionState.Reconnecting -> return listOf(HomeAlert.Reconnecting(connection.attempt))
-            is MqttConnectionState.Disconnected, MqttConnectionState.Paused -> return listOf(HomeAlert.Reconnecting(0))
-            MqttConnectionState.Connected -> Unit
-            else -> return listOf(HomeAlert.NotConnected)
-        }
+    /** Only while connected: without a connection this would all be stale. */
+    private fun alerts(home: SmartHomeState, heating: Node5Snapshot): List<HomeAlert> {
         val offline = home.nodeHealth.values
             .filter { it.status == NodeStatus.OFFLINE && NodeLabels.isActive(it.nodeId) }
             .sortedBy { it.nodeId }

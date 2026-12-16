@@ -14,7 +14,6 @@ import androidx.compose.material.icons.outlined.Chair
 import androidx.compose.material.icons.outlined.Grass
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.SolarPower
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -53,6 +52,8 @@ import zhb.company.smart_home.ui.reports.ReportsScreen
 import zhb.company.smart_home.ui.solar.SolarScreen
 import zhb.company.smart_home.ui.system.NodeDetailScreen
 import zhb.company.smart_home.ui.system.SystemScreen
+import androidx.compose.foundation.layout.Column
+import zhb.company.smart_home.ui.components.ConnectionBanner
 
 /**
  * Navigates through the auth/connect flow with the entire back stack cleared (popUpTo the graph's
@@ -83,7 +84,6 @@ private val TABS = listOf(
     Tab(Destination.Garden, Icons.Outlined.Grass, R.string.home_tab_garden),
     Tab(Destination.House, Icons.Outlined.Chair, R.string.home_tab_house),
     Tab(Destination.Solar, Icons.Outlined.SolarPower, R.string.home_tab_solar),
-    Tab(Destination.System, Icons.Outlined.Memory, R.string.home_tab_system),
 )
 
 private const val FADE_MS = 220
@@ -121,6 +121,7 @@ fun SmartHomeNavGraph(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val connection by repository.connectionState.collectAsState()
     val pendingRoute by pendingNavigation.route.collectAsState()
 
     // A screen requested from outside (tapped notification) opens once sign-in is done.
@@ -139,14 +140,18 @@ fun SmartHomeNavGraph(
     }
     // Sub-screens keep the tab they were opened from selected.
     val selectedRoute = when (currentRoute) {
-        Destination.NodeDetail.route -> Destination.System.route
         Destination.HeatingSensors.route, Destination.HeatingCalibration.route,
         Destination.Reports.route, Destination.ReportDetail.route -> Destination.Heating.route
-        Destination.Notifications.route -> Destination.Home.route
+        Destination.Notifications.route, Destination.System.route, Destination.NodeDetail.route -> Destination.Home.route
         Destination.IrrigationPlan.route, Destination.LightSchedules.route -> Destination.Garden.route
         else -> currentRoute
     }
-    val tab: (Destination) -> Unit = { navController.navigateToTab(it.route) }
+    val tab: (Destination) -> Unit = {
+        // The selected tab tapped from one of its sub-screens goes back to the tab itself;
+        // navigateToTab would restore the same sub-screen.
+        val back = it.route == selectedRoute && currentRoute != selectedRoute && navController.popBackStack(it.route, inclusive = false)
+        if (!back) navController.navigateToTab(it.route)
+    }
 
     Scaffold(
         bottomBar = {
@@ -164,106 +169,111 @@ fun SmartHomeNavGraph(
             }
         },
     ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = startDestination,
-            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-            // Tabs and the sign-in flow cross-fade. A sub-screen (plan, sensors, reports, node
-            // detail…) slides in from the right and back out to the right, so going deeper and
-            // coming back can be seen; the screen under it moves a little the other way. The
-            // predictive back gesture uses the same pair (its default shrinks the leaving screen).
-            enterTransition = {
-                if (isSubScreen(targetState.destination.route)) slideIn() else fadeIn(tween(FADE_MS))
-            },
-            exitTransition = {
-                if (isSubScreen(targetState.destination.route)) slideOutBehind() else fadeOut(tween(FADE_MS))
-            },
-            popEnterTransition = {
-                if (isSubScreen(initialState.destination.route)) slideInFromBehind() else fadeIn(tween(FADE_MS))
-            },
-            popExitTransition = {
-                if (isSubScreen(initialState.destination.route)) slideOut() else fadeOut(tween(FADE_MS))
-            },
-            predictivePopEnterTransition = { _ ->
-                if (isSubScreen(initialState.destination.route)) slideInFromBehind() else fadeIn(tween(FADE_MS))
-            },
-            predictivePopExitTransition = { _ ->
-                if (isSubScreen(initialState.destination.route)) slideOut() else fadeOut(tween(FADE_MS))
-            },
-            sizeTransform = null,
-        ) {
-            composable(Destination.Auth.route) {
-                AuthScreen(onAuthenticated = { navController.navigateReplacing(Destination.MqttConnect.route) })
-            }
-            composable(Destination.MqttConnect.route) {
-                MqttConnectScreen(
-                    onConnected = { navController.navigateReplacing(Destination.Home.route) },
-                    onSignInAgain = { navController.navigateReplacing(Destination.Auth.route) },
-                )
-            }
-            composable(Destination.Home.route) {
-                HomeScreen(
-                    onOpenHeating = { tab(Destination.Heating) },
-                    onOpenGarden = { tab(Destination.Garden) },
-                    onOpenHouse = { tab(Destination.House) },
-                    onOpenSolar = { tab(Destination.Solar) },
-                    onOpenNotifications = { navController.navigate(Destination.Notifications.route) },
-                )
-            }
-            composable(Destination.Garden.route) {
-                GardenScreen(
-                    onOpenPlan = { navController.navigate(Destination.IrrigationPlan.route) },
-                    onOpenSchedules = { navController.navigate(Destination.LightSchedules.route) },
-                )
-            }
-            composable(Destination.IrrigationPlan.route) {
-                IrrigationPlanScreen(onBack = { navController.navigateUp() })
-            }
-            composable(Destination.LightSchedules.route) {
-                LightSchedulesScreen(onBack = { navController.navigateUp() })
-            }
-            composable(Destination.Heating.route) {
-                HeatingScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenSensors = { navController.navigate(Destination.HeatingSensors.route) },
-                    onOpenReports = { navController.navigate(Destination.Reports.route) },
-                )
-            }
-            composable(Destination.Notifications.route) {
-                NotificationsScreen(
-                    onBack = { navController.navigateUp() },
-                    onOpenReport = { navController.navigate(Destination.ReportDetail.of(it)) },
-                )
-            }
-            composable(Destination.Reports.route) {
-                ReportsScreen(onOpen = { navController.navigate(Destination.ReportDetail.of(it)) }, onBack = { navController.navigateUp() })
-            }
-            composable(Destination.ReportDetail.route) { entry ->
-                ReportDetailScreen(date = entry.arguments?.getString(Destination.ReportDetail.ARG).orEmpty(), onBack = { navController.navigateUp() })
-            }
-            composable(Destination.House.route) {
-                HouseScreen()
-            }
-            composable(Destination.Solar.route) {
-                SolarScreen()
-            }
-            composable(Destination.HeatingSensors.route) {
-                PipeSensorsScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenCalibration = { navController.navigate(Destination.HeatingCalibration.route) },
-                )
-            }
-            composable(Destination.HeatingCalibration.route) {
-                PipeCalibrationScreen(onDone = { navController.popBackStack() })
-            }
-            composable(Destination.System.route) {
-                SystemScreen(
-                    onOpenNode = { navController.navigate(Destination.NodeDetail.of(it)) },
-                    onSignedOut = { navController.navigateReplacing(Destination.Auth.route) },
-                )
-            }
-            composable(Destination.NodeDetail.route) { entry ->
-                NodeDetailScreen(nodeId = entry.arguments?.getString(Destination.NodeDetail.ARG).orEmpty(), onBack = { navController.navigateUp() })
+        Column(modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
+            if (currentRoute != null && currentRoute !in FLOW_ROUTES) ConnectionBanner(connection)
+            NavHost(
+                navController = navController,
+                startDestination = startDestination,
+                modifier = Modifier.weight(1f),
+                // Tabs and the sign-in flow cross-fade. A sub-screen (plan, sensors, reports, node
+                // detail…) slides in from the right and back out to the right, so going deeper and
+                // coming back can be seen; the screen under it moves a little the other way. The
+                // predictive back gesture uses the same pair (its default shrinks the leaving screen).
+                enterTransition = {
+                    if (isSubScreen(targetState.destination.route)) slideIn() else fadeIn(tween(FADE_MS))
+                },
+                exitTransition = {
+                    if (isSubScreen(targetState.destination.route)) slideOutBehind() else fadeOut(tween(FADE_MS))
+                },
+                popEnterTransition = {
+                    if (isSubScreen(initialState.destination.route)) slideInFromBehind() else fadeIn(tween(FADE_MS))
+                },
+                popExitTransition = {
+                    if (isSubScreen(initialState.destination.route)) slideOut() else fadeOut(tween(FADE_MS))
+                },
+                predictivePopEnterTransition = { _ ->
+                    if (isSubScreen(initialState.destination.route)) slideInFromBehind() else fadeIn(tween(FADE_MS))
+                },
+                predictivePopExitTransition = { _ ->
+                    if (isSubScreen(initialState.destination.route)) slideOut() else fadeOut(tween(FADE_MS))
+                },
+                sizeTransform = null,
+            ) {
+                composable(Destination.Auth.route) {
+                    AuthScreen(onAuthenticated = { navController.navigateReplacing(Destination.MqttConnect.route) })
+                }
+                composable(Destination.MqttConnect.route) {
+                    MqttConnectScreen(
+                        onConnected = { navController.navigateReplacing(Destination.Home.route) },
+                        onSignInAgain = { navController.navigateReplacing(Destination.Auth.route) },
+                    )
+                }
+                composable(Destination.Home.route) {
+                    HomeScreen(
+                        onOpenHeating = { tab(Destination.Heating) },
+                        onOpenGarden = { tab(Destination.Garden) },
+                        onOpenHouse = { tab(Destination.House) },
+                        onOpenSolar = { tab(Destination.Solar) },
+                        onOpenNotifications = { navController.navigate(Destination.Notifications.route) },
+                        onOpenSystem = { navController.navigate(Destination.System.route) { launchSingleTop = true } },
+                    )
+                }
+                composable(Destination.Garden.route) {
+                    GardenScreen(
+                        onOpenPlan = { navController.navigate(Destination.IrrigationPlan.route) },
+                        onOpenSchedules = { navController.navigate(Destination.LightSchedules.route) },
+                    )
+                }
+                composable(Destination.IrrigationPlan.route) {
+                    IrrigationPlanScreen(onBack = { navController.navigateUp() })
+                }
+                composable(Destination.LightSchedules.route) {
+                    LightSchedulesScreen(onBack = { navController.navigateUp() })
+                }
+                composable(Destination.Heating.route) {
+                    HeatingScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenSensors = { navController.navigate(Destination.HeatingSensors.route) },
+                        onOpenReports = { navController.navigate(Destination.Reports.route) },
+                    )
+                }
+                composable(Destination.Notifications.route) {
+                    NotificationsScreen(
+                        onBack = { navController.navigateUp() },
+                        onOpenReport = { navController.navigate(Destination.ReportDetail.of(it)) },
+                    )
+                }
+                composable(Destination.Reports.route) {
+                    ReportsScreen(onOpen = { navController.navigate(Destination.ReportDetail.of(it)) }, onBack = { navController.navigateUp() })
+                }
+                composable(Destination.ReportDetail.route) { entry ->
+                    ReportDetailScreen(date = entry.arguments?.getString(Destination.ReportDetail.ARG).orEmpty(), onBack = { navController.navigateUp() })
+                }
+                composable(Destination.House.route) {
+                    HouseScreen()
+                }
+                composable(Destination.Solar.route) {
+                    SolarScreen()
+                }
+                composable(Destination.HeatingSensors.route) {
+                    PipeSensorsScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpenCalibration = { navController.navigate(Destination.HeatingCalibration.route) },
+                    )
+                }
+                composable(Destination.HeatingCalibration.route) {
+                    PipeCalibrationScreen(onDone = { navController.popBackStack() })
+                }
+                composable(Destination.System.route) {
+                    SystemScreen(
+                        onBack = { navController.navigateUp() },
+                        onOpenNode = { navController.navigate(Destination.NodeDetail.of(it)) },
+                        onSignedOut = { navController.navigateReplacing(Destination.Auth.route) },
+                    )
+                }
+                composable(Destination.NodeDetail.route) { entry ->
+                    NodeDetailScreen(nodeId = entry.arguments?.getString(Destination.NodeDetail.ARG).orEmpty(), onBack = { navController.navigateUp() })
+                }
             }
         }
     }

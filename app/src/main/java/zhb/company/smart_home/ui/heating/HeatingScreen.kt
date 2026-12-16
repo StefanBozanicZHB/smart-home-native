@@ -25,11 +25,9 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -93,7 +91,6 @@ import zhb.company.smart_home.domain.heating.formatTenths
 import zhb.company.smart_home.ui.components.AlertBanner
 import zhb.company.smart_home.ui.components.AnimatedText
 import zhb.company.smart_home.ui.components.Appearing
-import zhb.company.smart_home.ui.components.BigValue
 import zhb.company.smart_home.ui.components.CardHeader
 import zhb.company.smart_home.ui.components.DashboardCard
 import zhb.company.smart_home.ui.components.Motion
@@ -231,13 +228,14 @@ private fun HeatingHeader(state: HeatingState, onIntent: (HeatingIntent) -> Unit
     }
 }
 
-/** Connection, node and safe-mode problems, most fundamental first. */
+/** Node and safe-mode problems, most fundamental first. */
 @Composable
 private fun StatusBanners(state: HeatingState, onIntent: (HeatingIntent) -> Unit) {
     // One banner at most; its height changes smoothly when it appears, changes or goes.
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.animateContentSize(Motion.standard())) {
         when {
-            !state.connected -> AlertBanner(Icons.Outlined.CloudOff, stringResource(R.string.heating_not_connected), Tone.DANGER)
+            // ConnectionBanner says it; the node states below would be stale.
+            !state.connected -> Unit
             state.online == false -> AlertBanner(Icons.Outlined.WarningAmber, stringResource(R.string.heating_node_offline), Tone.DANGER)
             state.loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                 AlertBanner(

@@ -51,6 +51,7 @@ import zhb.company.smart_home.ui.history.loggerStatusText
 @Composable
 fun SystemScreen(
     onOpenNode: (String) -> Unit,
+    onBack: () -> Unit,
     onSignedOut: () -> Unit = {},
     viewModel: ConnectionsViewModel = koinViewModel(),
     repository: SmartHomeRepository = koinInject(),
@@ -67,6 +68,7 @@ fun SystemScreen(
         connected = connection is MqttConnectionState.Connected,
         onOpenSettings = { showSettings = true },
         onOpenNode = onOpenNode,
+        onBack = onBack,
         history = history,
     )
     if (showSettings) SystemSettingsDialog(onDismiss = { showSettings = false }, onSignedOut = onSignedOut)
@@ -78,6 +80,7 @@ private fun SystemContent(
     connected: Boolean,
     onOpenSettings: () -> Unit,
     onOpenNode: (String) -> Unit = {},
+    onBack: () -> Unit = {},
     history: HistoryState = HistoryState(),
 ) {
     val nodes = state.nodes
@@ -89,7 +92,7 @@ private fun SystemContent(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         animatedItem("system-1") {
-            ScreenHeader(title = stringResource(R.string.system_title), horizontalPadding = 0.dp) {
+            ScreenHeader(title = stringResource(R.string.system_title), horizontalPadding = 0.dp, onBack = onBack) {
                 StatusChip(
                     stringResource(R.string.system_online_count, online, nodes.size),
                     if (online == nodes.size) Tone.ACTIVE else Tone.WARNING,
