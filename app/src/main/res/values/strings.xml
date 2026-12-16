@@ -980,6 +980,7 @@
     <string name="solar_meter_ok">povezan</string>
     <string name="solar_meter_not_ok">nije povezan</string>
     <string name="solar_used">Iz panela</string>
+    <string name="solar_alarms">Alarm invertera</string>
     <string name="solar_flow_description">Tok energije: paneli %1$s, kuća %2$s, mreža %3$s</string>
     <string name="solar_today">Danas</string>
     <string name="solar_today_since">od %1$s (od tada beleži das-solar)</string>

@@ -13,9 +13,10 @@ import zhb.company.smart_home.domain.solar.SolarState
 data class SolarSample(val timestamp: Long, val pv: Double?, val house: Double?, val grid: Double?)
 
 /**
- * The solar plant: the latest state from the `das-solar` bridge on the RPi (`solar/state`,
- * retained, every 10 s), what the bridge knows about the inverter (`solar/info`) and whether the
- * bridge itself runs (`solar/bridge`). The last [keepSeconds] of readings stay in memory for a live
+ * The solar plant: the latest state from the `das-solar` bridge on the RPi (`solar/state`, the
+ * powers, retained, every 10 s, merged with `solar/detail`, everything else, every 60 s), what
+ * the bridge knows about the inverter (`solar/info`) and whether the bridge itself runs
+ * (`solar/bridge`). The last [keepSeconds] of readings stay in memory for a live
  * chart; longer history belongs to the logger on the RPi.
  */
 class SolarRepository(
@@ -35,6 +36,9 @@ class SolarRepository(
     private val _samples = MutableStateFlow<List<SolarSample>>(emptyList())
     val samples: StateFlow<List<SolarSample>> = _samples.asStateFlow()
 
+    private var lastState: String? = null
+    private var lastDetail: String? = null
+
     init {
         mqtt.addMessageListener { topic, payload, _ -> onMessage(topic, payload) }
     }
@@ -42,9 +46,14 @@ class SolarRepository(
     internal fun onMessage(topic: String, payload: String) {
         when (topic) {
             SolarJson.STATE -> {
-                val s = SolarJson.parseState(payload)
+                lastState = payload
+                val s = SolarJson.merge(lastState, lastDetail)
                 _state.value = s
                 if (s != null) addSample(s)
+            }
+            SolarJson.DETAIL -> {
+                lastDetail = payload
+                _state.value = SolarJson.merge(lastState, lastDetail)
             }
             SolarJson.INFO -> _info.value = SolarJson.parseInfo(payload)
             SolarJson.BRIDGE -> _bridgeOnline.value = when (payload.trim()) {

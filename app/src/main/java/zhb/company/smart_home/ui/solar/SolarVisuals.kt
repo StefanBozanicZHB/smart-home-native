@@ -1,11 +1,5 @@
 package zhb.company.smart_home.ui.solar
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +23,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -54,6 +54,13 @@ private const val FLOW_IDLE_W = 20.0
 
 private val NodeSize = 52.dp
 
+private const val DASH_DP = 10f
+private const val DASH_PERIOD_DP = 18f
+
+/** Dash speed in dp/s: 15 at low power, up to 45 at 6 kW and more; 0 without flow. */
+private fun flowSpeed(watts: Double): Float =
+    if (watts <= 0) 0f else 15f * (1f + (watts / 3000.0).toFloat().coerceAtMost(2f))
+
 /**
  * Where the power goes right now: panels, house and grid as three nodes with a line between each
  * pair. A line with power on it is colored and its dashes run in the direction of the flow; the
@@ -76,12 +83,26 @@ fun EnergyFlow(
     val export = grid?.takeIf { it > FLOW_IDLE_W } ?: 0.0
     val import = grid?.takeIf { it < -FLOW_IDLE_W }?.let { -it } ?: 0.0
     val toHouse = used?.takeIf { it > FLOW_IDLE_W } ?: 0.0
-    val phase by rememberInfiniteTransition(label = "flow").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
-        label = "flowPhase",
-    )
+    // How far the dashes of each line have moved (dp, within one dash period). Advanced every frame
+    // by the line's own speed, so the motion is continuous: no jump at the end of an animation
+    // cycle and none when a new reading changes the speed.
+    val speeds = rememberUpdatedState(floatArrayOf(flowSpeed(toHouse), flowSpeed(export), flowSpeed(import)))
+    val moved = remember { FloatArray(3) }
+    var frame by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (true) {
+            withFrameNanos { now ->
+                if (last != 0L) {
+                    val dt = ((now - last) / 1e9f).coerceAtMost(0.1f)
+                    val v = speeds.value
+                    for (i in moved.indices) moved[i] = (moved[i] + v[i] * dt) % DASH_PERIOD_DP
+                }
+                last = now
+                frame = now
+            }
+        }
+    }
     BoxWithConstraints(modifier = modifier.fillMaxWidth().height(244.dp).semantics { contentDescription = description }) {
         val w = maxWidth
         // Node centers: panels top left, house top right, grid bottom middle; values under each.
@@ -91,7 +112,8 @@ fun EnergyFlow(
         Canvas(modifier = Modifier.fillMaxSize()) {
             fun o(c: Pair<Dp, Dp>) = Offset(c.first.toPx(), c.second.toPx())
             val r = NodeSize.toPx() / 2 + 6.dp.toPx()
-            fun flow(from: Pair<Dp, Dp>, to: Pair<Dp, Dp>, watts: Double, color: Color) {
+            frame // read so that every frame redraws (only the drawing, not the composition)
+            fun flow(from: Pair<Dp, Dp>, to: Pair<Dp, Dp>, watts: Double, color: Color, line: Int) {
                 val a = o(from)
                 val b = o(to)
                 val d = b - a
@@ -101,23 +123,21 @@ fun EnergyFlow(
                 val end = b - u * r
                 val on = watts > 0
                 val width = if (on) (2.dp.toPx() + (watts / 1500.0).toFloat().coerceAtMost(4f) * 1.dp.toPx()) else 1.5.dp.toPx()
-                val dash = 10.dp.toPx()
-                val gap = 8.dp.toPx()
-                // More power, faster dashes (one to three periods per cycle).
-                val speed = if (on) 1f + (watts / 3000.0).toFloat().coerceAtMost(2f) else 0f
+                val dash = DASH_DP.dp.toPx()
+                val gap = (DASH_PERIOD_DP - DASH_DP).dp.toPx()
                 drawLine(
                     color = if (on) color else idle,
                     start = start,
                     end = end,
                     strokeWidth = width,
                     cap = StrokeCap.Round,
-                    pathEffect = if (on) PathEffect.dashPathEffect(floatArrayOf(dash, gap), -(phase * speed * (dash + gap))) else null,
+                    pathEffect = if (on) PathEffect.dashPathEffect(floatArrayOf(dash, gap), -moved[line].dp.toPx()) else null,
                 )
             }
             // Green: panels used in the house; orange: fed to the grid; red: taken from the grid.
-            flow(pvC, houseC, toHouse, status.active)
-            flow(pvC, gridC, export, status.warm)
-            flow(gridC, houseC, import, status.danger)
+            flow(pvC, houseC, toHouse, status.active, 0)
+            flow(pvC, gridC, export, status.warm, 1)
+            flow(gridC, houseC, import, status.danger, 2)
         }
         FlowNode(Icons.Outlined.SolarPower, pvLabel, power(pv), pvC, status.warm)
         FlowNode(Icons.Outlined.Home, houseLabel, power(house), houseC, status.cold)
@@ -184,7 +204,14 @@ fun SplitRing(
                         if (360f - a - gap > 0) drawArc(second.third, -90f + a + gap / 2, 360f - a - gap, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
                     }
                 }
-                Text(total, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                // Number and unit on two lines, so "20.80 kWh" stays inside the ring.
+                val (number, unit) = total.trim().let { t -> t.substringBeforeLast(' ', t) to t.substringAfterLast(' ', "") }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 14.dp)) {
+                    Text(number, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1)
+                    if (unit.isNotEmpty()) {
+                        Text(unit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
             }
             SplitPart(second, firstShare?.let { 1 - it }, Modifier.weight(1f))
         }

@@ -57,6 +57,25 @@ class SolarJsonTest {
     }
 
     @Test
+    fun `fast state on top of detail from das-solar 1_2`() {
+        val detail = """{"pv_w":400,"house_w":900,"grid_w":-500,"house_today_kwh":19.4,"today_since":1,"pv_today_kwh":2.8,""" +
+            """"export_today_kwh":0.7,"import_today_kwh":17.3,"used_today_kwh":2.1,"temp_c":38.8,"alarms":[],"online":true,"ts":100}"""
+        val state = """{"pv_w":2300,"ac_w":2250,"grid_w":-2800,"house_w":5050,"pv_used_w":2250,"status":"on_grid","online":true,"ts":160}"""
+        val s = SolarJson.merge(state, detail)!!
+        assertEquals(2300.0, s.pvPower!!, 0.0)
+        assertEquals(5050.0, s.housePower!!, 0.0)
+        assertEquals(38.8, s.temperature!!, 0.0)
+        assertEquals(19.4, s.today!!.house, 0.0)
+        assertEquals(emptyList<String>(), s.alarms)
+        assertEquals(160L, s.timestamp)
+        val off = SolarJson.merge("""{"online":false,"ts":200}""", detail)!!
+        assertEquals(SolarPhase.OFFLINE, off.phase)
+        assertNull("offline: no stale detail", off.temperature)
+        assertEquals(38.8, SolarJson.merge(null, detail)!!.temperature!!, 0.0)
+        assertEquals(listOf("Grid Loss (2032)"), SolarJson.merge(state, """{"alarms":["Grid Loss (2032)"],"online":true}""")!!.alarms)
+    }
+
+    @Test
     fun `offline and broken payloads`() {
         val s = SolarJson.parseState("""{"online":false,"ts":1}""")!!
         assertEquals(SolarPhase.OFFLINE, s.phase)

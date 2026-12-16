@@ -6,6 +6,9 @@ import zhb.company.smart_home.domain.node.int
 import zhb.company.smart_home.domain.node.long
 import zhb.company.smart_home.domain.node.parseJsonObject
 import zhb.company.smart_home.domain.node.string
+import zhb.company.smart_home.domain.node.strings
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** One PV string: voltage, current and their product. */
 data class PvString(val voltage: Double?, val current: Double?) {
@@ -74,6 +77,8 @@ data class SolarState(
     val usedPower: Double? = null,
     /** Daily totals (das-solar 1.1+); null with an older bridge or while the inverter is offline. */
     val today: SolarToday? = null,
+    /** Active inverter alarms by name (das-solar 1.2+); null when the bridge does not read them. */
+    val alarms: List<String>? = null,
     /** Unix seconds of the bridge's reading. */
     val timestamp: Long? = null,
 ) {
@@ -123,11 +128,27 @@ enum class SolarPhase {
 object SolarJson {
     const val BASE = "bozaSub/kuca/solar/"
     const val STATE = "${BASE}state"
+    /** das-solar 1.2+: everything else, every 60 s and on a change of status or alarms. */
+    const val DETAIL = "${BASE}detail"
     const val INFO = "${BASE}info"
     const val BRIDGE = "${BASE}bridge"
 
-    fun parseState(payload: String): SolarState? {
-        val o = parseJsonObject(payload) ?: return null
+    fun parseState(payload: String): SolarState? = parseJsonObject(payload)?.let(::parse)
+
+    /**
+     * The fast `state` (powers, every 10 s) on top of the last `detail` (every 60 s). While the
+     * inverter does not answer, `state` alone: the last detail would show old values as current.
+     * An older bridge sends everything in `state` and no detail.
+     */
+    fun merge(state: String?, detail: String?): SolarState? {
+        val s = state?.let(::parseJsonObject)
+        val d = detail?.let(::parseJsonObject)
+        if (s == null) return d?.let(::parse)
+        if ((s["online"] as? JsonPrimitive)?.content == "false" || d == null) return parse(s)
+        return parse(JsonObject(d + s))
+    }
+
+    private fun parse(o: JsonObject): SolarState? {
         val online = o.bool("online") ?: return null
         fun d(key: String) = o.double(key)
         fun phases(prefix: String) = Phases(d("${prefix}a"), d("${prefix}b"), d("${prefix}c"))
@@ -171,6 +192,7 @@ object SolarJson {
                     house = d("house_today_kwh") ?: return@let null,
                 )
             },
+            alarms = o.strings("alarms"),
             timestamp = o.long("ts"),
         )
     }

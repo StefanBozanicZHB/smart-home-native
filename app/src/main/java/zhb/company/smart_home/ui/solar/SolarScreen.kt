@@ -103,6 +103,14 @@ private fun SolarContent(ui: SolarUiState, history: HistoryState = HistoryState(
                 )
             }
         }
+        s?.alarms?.takeIf { it.isNotEmpty() }?.let { alarms ->
+            item {
+                AlertBanner(
+                    Icons.Outlined.WarningAmber, stringResource(R.string.solar_alarms), Tone.DANGER,
+                    detail = alarms.joinToString(", "),
+                )
+            }
+        }
         if (s == null) {
             item {
                 DashboardCard {
