@@ -67,18 +67,12 @@ data class HomeState(
     /** Sprinkler zone running now (1-6), null if none. */
     val sprinklerRunningZone: Int? = null,
 
-    val doorNodeOnline: Boolean = false,
-    val frontDoor: FrontDoorUi = FrontDoorUi(),
 
     val devicesOnList: List<String> = emptyList(),
     val showDevicesOnDialog: Boolean = false,
-    val showUnlockConfirm: Boolean = false,
 )
 
 sealed interface HomeIntent {
-    data object RequestUnlockFrontDoor : HomeIntent
-    data object ConfirmUnlockFrontDoor : HomeIntent
-    data object DismissUnlockFrontDoor : HomeIntent
     data object TurnHeatingOn : HomeIntent
     data object ShowDevicesOnDialog : HomeIntent
     data object DismissDevicesOnDialog : HomeIntent
@@ -91,13 +85,3 @@ sealed interface HomeEffect {
     /** "Laku noć" sent switch-off commands that [devices] did not confirm. */
     data class GoodnightIncomplete(val devices: List<zhb.company.smart_home.domain.GoodNightDevice>) : HomeEffect
 }
-
-/** Front door (Node 3): lock state, card reader health and the last access attempt. */
-data class FrontDoorUi(
-    val open: Boolean = false,
-    /** False when the RC522 card reader stopped answering. */
-    val readerOk: Boolean = true,
-    val lastAccess: zhb.company.smart_home.domain.door.AccessEvent? = null,
-    /** How long before the node's last state the attempt happened, if known. */
-    val lastAccessSecondsAgo: Long? = null,
-)

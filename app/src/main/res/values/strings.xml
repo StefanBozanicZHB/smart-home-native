@@ -71,7 +71,7 @@
     <string name="home_solar_import">Uzima iz mreže</string>
     <string name="home_sprinklers_off_row">Prskalice · isključene</string>
     <string name="home_sprinklers_manual_value">ručno</string>
-    <string name="gate_section">Kapije</string>
+    <string name="gate_section">Vrata i kapije</string>
     <string name="gate_closed">zatvorena</string>
     <string name="gate_open">otvorena</string>
     <string name="gate_opening">otvara se…</string>
@@ -98,8 +98,9 @@
     <string name="home_unlock_text">Brava se otključava odmah.</string>
     <string name="home_unlock_confirm">Otključaj</string>
     <string name="home_door_opened">Vrata su otključana na 3 s.</string>
+    <string name="home_door_locked">zaključano</string>
     <string name="home_door_open">otključano</string>
-    <string name="home_door_reader_down">čitač kartica ne radi</string>
+    <string name="home_door_reader_down">čitač ne radi</string>
     <string name="home_door_reader_down_long">Čitač kartica ne odgovara; kartice trenutno ne otvaraju vrata. Dugme unutra i aplikacija rade.</string>
     <string name="home_door_last">Poslednji ulaz: %1$s</string>
     <string name="home_door_last_denied">Poslednji pokušaj: %1$s</string>

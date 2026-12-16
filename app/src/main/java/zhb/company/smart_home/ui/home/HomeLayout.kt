@@ -13,9 +13,6 @@ enum class HomeSection {
     /** Solar plant: power now, today's production, exchange with the grid. */
     SOLAR,
 
-    /** One line for the lock: it belongs to no other tab. */
-    FRONT_DOOR,
-
     /** One line "Grejanje · isključeno" while the main switch is off. */
     HEATING_ROW,
 
@@ -40,7 +37,7 @@ data class HomeSignals(
  * - heating main switch on → large heating card, otherwise a single line;
  * - sprinklers on auto or running → large yard card (summer), otherwise a line;
  * - both active (spring/autumn) → both large, heating first.
- * Lights, fountain and pool are switched on the yard tab, not here. Alerts are not part of this list: they always come first.
+ * Lights, fountain, pool and the front door are on the yard tab, not here. Alerts are not part of this list: they always come first.
  */
 object HomeLayout {
     fun sections(s: HomeSignals): List<HomeSection> {
@@ -50,7 +47,6 @@ object HomeLayout {
             if (outdoorSeason) add(HomeSection.GARDEN_HERO)
             add(HomeSection.ROOM_TEMPS)
             add(HomeSection.SOLAR)
-            add(HomeSection.FRONT_DOOR)
             if (!s.heatingMainSwitch) add(HomeSection.HEATING_ROW)
             if (!outdoorSeason) add(HomeSection.SPRINKLERS_ROW)
             // Last but one, so that coming and going it does not move the rows above.

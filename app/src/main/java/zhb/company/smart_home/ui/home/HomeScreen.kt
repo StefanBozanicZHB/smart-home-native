@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.DoorFront
 import androidx.compose.material.icons.outlined.Grass
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Notifications
@@ -24,7 +23,6 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -122,7 +120,6 @@ fun HomeScreen(
     HomeContent(state, viewModel::onIntent, onOpenHeating, onOpenGarden, onOpenHouse, now, history = history, toLabel = toLabel, onOpenNotifications = onOpenNotifications, onOpenSolar = onOpenSolar)
 
     if (state.showDevicesOnDialog) DevicesOnDialog(state.devicesOnList) { viewModel.onIntent(HomeIntent.DismissDevicesOnDialog) }
-    if (state.showUnlockConfirm) UnlockDialog(state.frontDoor, viewModel::onIntent)
 }
 
 @Composable
@@ -153,7 +150,6 @@ private fun HomeContent(
                     HomeSection.GARDEN_HERO -> GardenHeroCard(state, onOpenGarden)
                     HomeSection.ROOM_TEMPS -> RoomTemps(state, showOutdoor = HomeSection.GARDEN_HERO !in state.sections)
                     HomeSection.SOLAR -> SolarCard(state.solar, onOpenSolar)
-                    HomeSection.FRONT_DOOR -> FrontDoorRow(state, onIntent)
                     HomeSection.HEATING_ROW -> CompactRow(
                         icon = Icons.Outlined.LocalFireDepartment,
                         text = stringResource(R.string.home_heating_off_row),
@@ -402,25 +398,6 @@ private fun SolarValue(label: String, value: String, modifier: Modifier) {
     }
 }
 
-/** The lock, one tap (and a confirmation) away; the other devices are on their own tabs. */
-@Composable
-private fun FrontDoorRow(state: HomeState, onIntent: (HomeIntent) -> Unit) {
-    val status = when {
-        !state.doorNodeOnline -> stringResource(R.string.home_node_offline_tile)
-        state.frontDoor.open -> stringResource(R.string.home_door_open)
-        !state.frontDoor.readerOk -> stringResource(R.string.home_door_reader_down)
-        else -> null
-    }
-    val unlock = { if (state.doorNodeOnline) onIntent(HomeIntent.RequestUnlockFrontDoor) }
-    CompactRow(
-        icon = Icons.Outlined.DoorFront,
-        text = listOfNotNull(stringResource(R.string.home_front_door), status).joinToString(" · "),
-        onClick = unlock,
-        actionLabel = stringResource(R.string.home_unlock_confirm).takeIf { state.doorNodeOnline },
-        onAction = unlock,
-    )
-}
-
 @Composable
 private fun DevicesOnDialog(devices: List<String>, onDismiss: () -> Unit) {
     AlertDialog(
@@ -433,43 +410,6 @@ private fun DevicesOnDialog(devices: List<String>, onDismiss: () -> Unit) {
             }
         },
     )
-}
-
-@Composable
-private fun UnlockDialog(door: FrontDoorUi, onIntent: (HomeIntent) -> Unit) {
-    AlertDialog(
-        onDismissRequest = { onIntent(HomeIntent.DismissUnlockFrontDoor) },
-        title = { Text(stringResource(R.string.home_unlock_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.home_unlock_text))
-                if (!door.readerOk) Text(stringResource(R.string.home_door_reader_down_long), color = AppTheme.status.warning)
-                door.lastAccess?.let {
-                    Text(lastAccessText(it, door.lastAccessSecondsAgo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onIntent(HomeIntent.ConfirmUnlockFrontDoor) }) { Text(stringResource(R.string.home_unlock_confirm)) } },
-        dismissButton = { OutlinedButton(onClick = { onIntent(HomeIntent.DismissUnlockFrontDoor) }) { Text(stringResource(R.string.home_cancel)) } },
-    )
-}
-
-/** "Poslednji ulaz: Stefan (kartica), pre 12 min" / "Odbijena nepoznata kartica …3344, pre 2 min". */
-@Composable
-private fun lastAccessText(event: zhb.company.smart_home.domain.door.AccessEvent, secondsAgo: Long?): String {
-    val who = when (event.method) {
-        zhb.company.smart_home.domain.door.AccessMethod.TAG ->
-            if (event.granted) stringResource(R.string.home_door_by_tag, event.name ?: "…${event.uidEnd.orEmpty()}")
-            else stringResource(R.string.home_door_denied_tag, event.uidEnd.orEmpty())
-        zhb.company.smart_home.domain.door.AccessMethod.BUTTON -> stringResource(R.string.home_door_by_button)
-        zhb.company.smart_home.domain.door.AccessMethod.APP -> stringResource(R.string.home_door_by_app)
-        zhb.company.smart_home.domain.door.AccessMethod.PHONE ->
-            if (event.granted) stringResource(R.string.home_door_by_phone, event.name ?: "…${event.uidEnd.orEmpty()}")
-            else stringResource(R.string.home_door_denied_phone, event.uidEnd.orEmpty())
-        null -> stringResource(R.string.home_door_by_unknown)
-    }
-    val ago = secondsAgo?.let { stringResource(R.string.home_door_ago, zhb.company.smart_home.ui.format.Durations.compact(it)) }
-    return stringResource(if (event.granted) R.string.home_door_last else R.string.home_door_last_denied, listOfNotNull(who, ago).joinToString(", "))
 }
 
 // ---- previews ------------------------------------------------------------------------------------
@@ -485,7 +425,6 @@ private val PreviewWinter = HomeState(
         zones = listOf(ZoneSummary("ground", "21.5", "21.5", true)),
     ),
     outdoorTemp = "3.5", groundTemp = "21.5", groundHumidity = "45", upperTemp = "22.4", upperHumidity = "40",
-    doorNodeOnline = false,
     devicesOnList = listOf("LED traka (dvorište)"),
 )
 
@@ -496,7 +435,6 @@ private val PreviewSummer = HomeState(
     heating = HeatingSummary(online = true, mainSwitch = false),
     outdoorTemp = "31.2", groundTemp = "25.1", groundHumidity = "52", upperTemp = "26.8", upperHumidity = "48",
     sprinklerAuto = true, sprinklerStartTime = "05:30",
-    doorNodeOnline = true,
     devicesOnList = listOf("LED traka (dvorište)", "Pumpa bazena"),
 )
 

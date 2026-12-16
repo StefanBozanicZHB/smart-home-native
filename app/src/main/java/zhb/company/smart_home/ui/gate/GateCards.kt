@@ -42,27 +42,41 @@ import zhb.company.smart_home.ui.components.ActionTile
 import zhb.company.smart_home.ui.components.SectionLabel
 import zhb.company.smart_home.ui.components.TileGrid
 import zhb.company.smart_home.ui.components.adaptiveColumns
+import zhb.company.smart_home.ui.door.DoorIntent
+import zhb.company.smart_home.ui.door.DoorState
+import zhb.company.smart_home.ui.door.DoorTile
+import zhb.company.smart_home.ui.door.DoorViewModel
+import zhb.company.smart_home.ui.door.UnlockDialog
 
-/** "Kapije" at the top of the yard screen; nothing until the TMT bridge has reported a gate. */
+/**
+ * "Vrata i kapije" at the top of the yard screen: the front door, then the gates the TMT bridge has
+ * reported. The door does not depend on the bridge, so it is there from the start.
+ */
 @Composable
-fun GateCards(viewModel: GatesViewModel = koinViewModel()) {
+fun GateCards(viewModel: GatesViewModel = koinViewModel(), doorViewModel: DoorViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val door by doorViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         viewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
-    GatesContent(state, viewModel::onIntent)
+    LaunchedEffect(Unit) {
+        doorViewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
+    GatesContent(state, door, viewModel::onIntent, doorViewModel::onIntent)
+    if (door.confirmUnlock) UnlockDialog(door, doorViewModel::onIntent)
     state.selected?.let { GateDialog(it, it.id in state.sending, state.lastCommand[it.id], viewModel::onIntent) }
 }
 
 @Composable
-private fun GatesContent(state: GatesState, onIntent: (GatesIntent) -> Unit) {
-    if (state.gates.isEmpty()) return
+private fun GatesContent(state: GatesState, door: DoorState, onIntent: (GatesIntent) -> Unit, onDoorIntent: (DoorIntent) -> Unit) {
+    val count = state.gates.size + 1
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel(stringResource(R.string.gate_section))
         TileGrid(
-            columns = adaptiveColumns(state.gates.size.coerceAtMost(3)),
-            tiles = state.gates.map { gate ->
+            // Four tiles go two by two instead of leaving one alone in the second row.
+            columns = adaptiveColumns(if (count == 4) 2 else count.coerceAtMost(3)),
+            tiles = listOf<@Composable (Modifier) -> Unit>({ m -> DoorTile(door, onDoorIntent, m) }) + state.gates.map { gate ->
                 { m: Modifier ->
                     ActionTile(
                         Icons.Outlined.Fence, gate.name,
@@ -169,11 +183,16 @@ private val PreviewGates = GatesState(
     ),
 )
 
-@androidx.compose.ui.tooling.preview.Preview(name = "Gates")
+@androidx.compose.ui.tooling.preview.Preview(name = "Gates", widthDp = 360)
 @Composable
 private fun GatesPreview() {
     zhb.company.smart_home.ui.theme.SmartHomeTheme(darkTheme = false) {
-        Surface { GatesContent(PreviewGates) {} }
+        Surface {
+            Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                GatesContent(PreviewGates.copy(gates = PreviewGates.gates.take(2)), DoorState(online = true, open = false, readerOk = false), {}, {})
+                GatesContent(PreviewGates, DoorState(online = true, open = false), {}, {})
+            }
+        }
     }
 }
 

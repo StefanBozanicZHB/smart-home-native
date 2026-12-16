@@ -13,8 +13,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import zhb.company.smart_home.R
 import zhb.company.smart_home.data.node.CommandOutcome
-import zhb.company.smart_home.data.door.Node3Repository
-import zhb.company.smart_home.data.door.Node3Snapshot
 import zhb.company.smart_home.data.garden.Node1Repository
 import zhb.company.smart_home.data.garden.Node1Snapshot
 import zhb.company.smart_home.data.garden.Node2Repository
@@ -46,14 +44,12 @@ class HomeViewModel(
     private val node5: Node5Repository,
     private val node1: Node1Repository,
     private val node2: Node2Repository,
-    private val node3: Node3Repository,
     private val node6: Node6Repository,
     private val solar: SolarRepository,
 ) : ViewModel() {
 
     private data class UiExtras(
         val showDevicesOnDialog: Boolean = false,
-        val showUnlockConfirm: Boolean = false,
     )
 
     private val extras = MutableStateFlow(UiExtras())
@@ -67,7 +63,6 @@ class HomeViewModel(
         node5.snapshot,
         node1.snapshot,
         node2.state,
-        node3.snapshot,
         node6.state,
         extras,
         combine(solar.state, solar.bridgeOnline, ::solarSummary),
@@ -79,10 +74,9 @@ class HomeViewModel(
             values[2] as Node5Snapshot,
             values[3] as Node1Snapshot,
             values[4] as Node2State?,
-            values[5] as Node3Snapshot,
-            values[6] as Node6State?,
-            values[7] as UiExtras,
-            values[8] as SolarSummary,
+            values[5] as Node6State?,
+            values[6] as UiExtras,
+            values[7] as SolarSummary,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeState())
 
@@ -92,7 +86,6 @@ class HomeViewModel(
         heating: Node5Snapshot,
         yard: Node1Snapshot,
         lights: Node2State?,
-        door: Node3Snapshot,
         pool: Node6State?,
         ui: UiExtras,
         solar: SolarSummary,
@@ -125,16 +118,8 @@ class HomeViewModel(
             sprinklerAuto = sprinklerAuto,
             sprinklerStartTime = yardState?.next?.time ?: "--:--",
             sprinklerRunningZone = yardState?.run?.zone,
-            doorNodeOnline = home.isNodeOnline(3),
-            frontDoor = FrontDoorUi(
-                open = door.state?.lockOpen ?: false,
-                readerOk = door.state?.readerOk != false,
-                lastAccess = door.lastAccess,
-                lastAccessSecondsAgo = door.lastAccess?.secondsBefore(door.state),
-            ),
             devicesOnList = devicesOn,
             showDevicesOnDialog = ui.showDevicesOnDialog,
-            showUnlockConfirm = ui.showUnlockConfirm,
         )
     }
 
@@ -192,20 +177,6 @@ class HomeViewModel(
 
     fun onIntent(intent: HomeIntent) {
         when (intent) {
-            HomeIntent.RequestUnlockFrontDoor -> extras.update { it.copy(showUnlockConfirm = true) }
-            HomeIntent.DismissUnlockFrontDoor -> extras.update { it.copy(showUnlockConfirm = false) }
-            HomeIntent.ConfirmUnlockFrontDoor -> {
-                extras.update { it.copy(showUnlockConfirm = false) }
-                viewModelScope.launch {
-                    val message = when (node3.openDoor()) {
-                        is CommandOutcome.Accepted -> R.string.home_door_opened
-                        is CommandOutcome.Rejected -> R.string.garden_msg_failed
-                        CommandOutcome.Timeout -> R.string.heating_msg_timeout
-                        CommandOutcome.NotConnected -> R.string.heating_msg_not_connected
-                    }
-                    _effects.send(HomeEffect.ShowToast(message))
-                }
-            }
             HomeIntent.TurnHeatingOn -> viewModelScope.launch {
                 val message = when (node5.setMainSwitch(true)) {
                     is CommandOutcome.Accepted -> R.string.home_heating_turned_on

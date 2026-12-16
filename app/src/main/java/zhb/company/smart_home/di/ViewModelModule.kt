@@ -7,6 +7,7 @@ import org.koin.dsl.module
 import zhb.company.smart_home.ui.ThemeStateHolder
 import zhb.company.smart_home.ui.auth.AuthViewModel
 import zhb.company.smart_home.ui.garden.GardenViewModel
+import zhb.company.smart_home.ui.door.DoorViewModel
 import zhb.company.smart_home.ui.gate.GatesViewModel
 import zhb.company.smart_home.ui.garden.IrrigationPlanViewModel
 import zhb.company.smart_home.ui.garden.LightSchedulesViewModel
@@ -30,7 +31,7 @@ import zhb.company.smart_home.data.local.AppPreferences
 val viewModelModule = module {
     viewModel { AuthViewModel(get()) }
     viewModel { MqttConnectViewModel(get(), get()) }
-    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { GardenViewModel(get(), get(), get(), get()) }
     viewModel { IrrigationPlanViewModel(get(), get()) }
     viewModel { LightSchedulesViewModel(get(), get(), get()) }
@@ -38,6 +39,7 @@ val viewModelModule = module {
     viewModel { PipeSensorsViewModel(get(), get()) }
     viewModel { PipeCalibrationViewModel(get()) }
     viewModel { HouseViewModel(get(), get(), lastAc = get<AppPreferences>()) }
+    viewModel { DoorViewModel(get(), get()) }
     viewModel { GatesViewModel(get()) }
     viewModel { SolarViewModel(get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get()) }

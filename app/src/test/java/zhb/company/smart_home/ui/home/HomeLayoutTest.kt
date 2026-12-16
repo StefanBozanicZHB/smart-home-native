@@ -3,7 +3,6 @@ package zhb.company.smart_home.ui.home
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import zhb.company.smart_home.ui.home.HomeSection.DEVICES_ON_ROW
-import zhb.company.smart_home.ui.home.HomeSection.FRONT_DOOR
 import zhb.company.smart_home.ui.home.HomeSection.GARDEN_HERO
 import zhb.company.smart_home.ui.home.HomeSection.GOODNIGHT
 import zhb.company.smart_home.ui.home.HomeSection.HEATING_HERO
@@ -19,7 +18,7 @@ class HomeLayoutTest {
     @Test
     fun `winter - heating is large, sprinklers are a line`() {
         assertEquals(
-            listOf(HEATING_HERO, ROOM_TEMPS, SOLAR, FRONT_DOOR, SPRINKLERS_ROW, GOODNIGHT),
+            listOf(HEATING_HERO, ROOM_TEMPS, SOLAR, SPRINKLERS_ROW, GOODNIGHT),
             HomeLayout.sections(idle.copy(heatingMainSwitch = true)),
         )
     }
@@ -27,7 +26,7 @@ class HomeLayoutTest {
     @Test
     fun `summer - yard is large, heating is a line`() {
         assertEquals(
-            listOf(GARDEN_HERO, ROOM_TEMPS, SOLAR, FRONT_DOOR, HEATING_ROW, GOODNIGHT),
+            listOf(GARDEN_HERO, ROOM_TEMPS, SOLAR, HEATING_ROW, GOODNIGHT),
             HomeLayout.sections(idle.copy(sprinklerAuto = true)),
         )
     }
@@ -35,7 +34,7 @@ class HomeLayoutTest {
     @Test
     fun `spring and autumn - both large, heating first`() {
         assertEquals(
-            listOf(HEATING_HERO, GARDEN_HERO, ROOM_TEMPS, SOLAR, FRONT_DOOR, GOODNIGHT),
+            listOf(HEATING_HERO, GARDEN_HERO, ROOM_TEMPS, SOLAR, GOODNIGHT),
             HomeLayout.sections(idle.copy(heatingMainSwitch = true, sprinklerRunning = true)),
         )
     }
@@ -43,7 +42,7 @@ class HomeLayoutTest {
     @Test
     fun `nothing active - no large card, both lines`() {
         assertEquals(
-            listOf(ROOM_TEMPS, SOLAR, FRONT_DOOR, HEATING_ROW, SPRINKLERS_ROW, GOODNIGHT),
+            listOf(ROOM_TEMPS, SOLAR, HEATING_ROW, SPRINKLERS_ROW, GOODNIGHT),
             HomeLayout.sections(idle),
         )
     }
