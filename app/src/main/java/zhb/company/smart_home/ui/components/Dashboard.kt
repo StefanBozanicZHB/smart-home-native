@@ -67,6 +67,7 @@ import zhb.company.smart_home.ui.format.Durations
 import zhb.company.smart_home.ui.format.staleText
 import zhb.company.smart_home.ui.theme.AppTheme
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.BorderStroke
 
 /*
  * Shared dashboard building blocks for every screen of the redesign. Colors come only from
@@ -450,7 +451,8 @@ fun isLargeFont(): Boolean = LocalDensity.current.fontScale >= 1.3f
 /**
  * Pick one of a few options. A segmented row while the labels fit; with a large system font (or
  * [grid]: options too many or too long for one row) they become a grid of tiles in [columns] so
- * no label is cut off.
+ * no label is cut off. In the grid a choice that is not in effect now ([active] false, e.g. the mode
+ * of a unit that is off) is only outlined.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -462,6 +464,7 @@ fun <T> ChoiceGroup(
     enabled: Boolean = true,
     grid: Boolean = false,
     columns: Int = 2,
+    active: Boolean = true,
 ) {
     if (!grid && !isLargeFont()) {
         SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
@@ -483,18 +486,20 @@ fun <T> ChoiceGroup(
             tiles = options.map { (value, label) ->
                 { m: Modifier ->
                     val isSelected = value == selected
+                    val filled = isSelected && active
                     Surface(
                         onClick = { onSelect(value) },
                         enabled = enabled,
                         shape = TileShape,
-                        color = animatedColor(if (isSelected) AppTheme.status.activeContainer else MaterialTheme.colorScheme.surfaceContainerHighest, "choiceBg"),
+                        color = animatedColor(if (filled) AppTheme.status.activeContainer else MaterialTheme.colorScheme.surfaceContainerHighest, "choiceBg"),
+                        border = if (isSelected && !active) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
                         modifier = m.semantics { this.selected = isSelected },
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
                             Text(
                                 label,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = animatedColor(if (isSelected) AppTheme.status.onActiveContainer else MaterialTheme.colorScheme.onSurface, "choiceFg"),
+                                color = animatedColor(if (filled) AppTheme.status.onActiveContainer else MaterialTheme.colorScheme.onSurface, "choiceFg"),
                             )
                         }
                     }

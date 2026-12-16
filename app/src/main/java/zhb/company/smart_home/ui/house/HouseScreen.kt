@@ -102,6 +102,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import zhb.company.smart_home.ui.components.AnimatedNumber
 import zhb.company.smart_home.ui.components.Motion
+import zhb.company.smart_home.ui.components.BigValue
+import zhb.company.smart_home.ui.format.staleText
 
 @Composable
 fun HouseScreen(viewModel: HouseViewModel = koinViewModel(), historyViewModel: HistoryViewModel = koinViewModel()) {
@@ -134,8 +136,7 @@ private fun HouseContent(state: HouseState, onIntent: (HouseIntent) -> Unit = {}
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "header", contentType = "header") { ScreenHeader(title = stringResource(R.string.menu_house_combined), horizontalPadding = 0.dp) }
-        item(key = "ground", contentType = "room") { RoomCard(Icons.Outlined.Weekend, stringResource(R.string.home_room_ground), state.ground) }
-        item(key = "upper", contentType = "room") { RoomCard(Icons.Outlined.Chair, stringResource(R.string.home_room_upper), state.upper) }
+        item(key = "rooms", contentType = "rooms") { RoomsCard(state.ground, state.upper) }
         item(key = "acs", contentType = "acs") { SectionLabel(stringResource(R.string.house_ac_section)) }
         item(key = "ac-picker", contentType = "ac-picker") { AcPicker(state.acs, state.selectedAc) { onIntent(HouseIntent.SelectAc(it)) } }
         state.acs.firstOrNull { it.unit == state.selectedAc }?.let { ac -> item(key = "ac", contentType = "ac") { AcCard(ac, onIntent) } }
@@ -145,18 +146,39 @@ private fun HouseContent(state: HouseState, onIntent: (HouseIntent) -> Unit = {}
     }
 }
 
+/** Both floors side by side (one under the other with a large font). */
 @Composable
-private fun RoomCard(icon: ImageVector, title: String, room: RoomUi) {
+private fun RoomsCard(ground: RoomUi, upper: RoomUi) {
     DashboardCard {
-        CardHeader(icon, title) {
-            if (!room.online) StatusChip(stringResource(R.string.home_node_offline_tile), Tone.DANGER)
+        TileGrid(
+            columns = adaptiveColumns(2),
+            tiles = listOf(
+                { m -> Room(Icons.Outlined.Weekend, stringResource(R.string.home_room_ground), ground, m) },
+                { m -> Room(Icons.Outlined.Chair, stringResource(R.string.home_room_upper), upper, m) },
+            ),
+        )
+    }
+}
+
+/** One floor: temperature large, humidity and any extra reading below it. */
+@Composable
+private fun Room(icon: ImageVector, title: String, room: RoomUi, modifier: Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        CardHeader(icon, title)
+        BigValue("${room.temperature}°", color = if (room.staleSince != null || !room.online) staleValueColor() else Color.Unspecified)
+        val humidity = stringResource(R.string.house_humidity_value, stringResource(R.string.home_humidity, room.humidity))
+        AnimatedNumber(humidity) { Text(it, style = MaterialTheme.typography.bodyMedium, color = muted) }
+        room.extras.forEach { extra ->
+            AnimatedNumber("${stringResource(extra.label)} ${extra.value}") { Text(it, style = MaterialTheme.typography.bodyMedium, color = muted) }
         }
-        val tiles = buildList<@Composable (Modifier) -> Unit> {
-            add { m -> StatTile(stringResource(R.string.house_temperature), "${room.temperature}°", m, staleSince = room.staleSince) }
-            add { m -> StatTile(stringResource(R.string.house_humidity), stringResource(R.string.home_humidity, room.humidity), m) }
-            room.extras.forEach { extra -> add { m -> StatTile(stringResource(extra.label), extra.value, m) } }
-        }
-        TileGrid(columns = adaptiveColumns(tiles.size), tiles = tiles)
+        Appearing(
+            when {
+                !room.online -> stringResource(R.string.home_node_offline_tile)
+                room.staleSince != null -> staleText(room.staleSince)
+                else -> null
+            },
+        ) { Text(it, style = MaterialTheme.typography.labelMedium, color = if (room.online) AppTheme.status.warning else AppTheme.status.danger) }
     }
 }
 
@@ -289,7 +311,7 @@ private fun AcCard(ac: AcUi, onIntent: (HouseIntent) -> Unit) {
                 enabled = usable && target != null && target < AcJson.TARGET_MAX,
             ) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.house_ac_warmer)) }
         }
-        ModeChoice(s?.mode, usable) { change(AcChange(mode = it)) }
+        ModeChoice(s?.mode, running = ac.on, enabled = usable) { change(AcChange(mode = it)) }
         TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(if (expanded) R.string.house_ac_less else R.string.house_ac_more))
             Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
@@ -302,10 +324,11 @@ private fun AcCard(ac: AcUi, onIntent: (HouseIntent) -> Unit) {
 
 /**
  * All five modes, as in Gree+, in one row: an icon with a small label. Where the labels would not
- * fit (enlarged system font on a narrow screen) it is a grid of text tiles instead.
+ * fit (enlarged system font on a narrow screen) it is a grid of text tiles instead. As in the tiles
+ * above, the outline is the choice and the fill means the unit is [running].
  */
 @Composable
-private fun ModeChoice(selected: AcMode?, enabled: Boolean, onSelect: (AcMode) -> Unit) {
+private fun ModeChoice(selected: AcMode?, running: Boolean, enabled: Boolean, onSelect: (AcMode) -> Unit) {
     // From the window width, not BoxWithConstraints: that would compose the row only while the
     // lazy list measures it.
     val cardWidth = LocalWindowInfo.current.containerDpSize.width - CARD_INSETS
@@ -317,6 +340,7 @@ private fun ModeChoice(selected: AcMode?, enabled: Boolean, onSelect: (AcMode) -
             onSelect = { mode -> mode?.let(onSelect) },
             enabled = enabled,
             grid = true,
+            active = running,
             columns = 3,
         )
         return
@@ -324,13 +348,15 @@ private fun ModeChoice(selected: AcMode?, enabled: Boolean, onSelect: (AcMode) -
     Row(horizontalArrangement = Arrangement.spacedBy(MODE_GAP), modifier = Modifier.fillMaxWidth().selectableGroup()) {
         MODES.forEach { mode ->
             val isSelected = mode == selected
-            val fg = animatedColor(if (isSelected) AppTheme.status.onActiveContainer else MaterialTheme.colorScheme.onSurface, "modeFg")
+            val filled = isSelected && running
+            val fg = animatedColor(if (filled) AppTheme.status.onActiveContainer else MaterialTheme.colorScheme.onSurface, "modeFg")
             Surface(
                 selected = isSelected,
                 onClick = { onSelect(mode) },
                 enabled = enabled,
                 shape = TileShape,
-                color = animatedColor(if (isSelected) AppTheme.status.activeContainer else MaterialTheme.colorScheme.surfaceContainerHighest, "modeBg"),
+                color = animatedColor(if (filled) AppTheme.status.activeContainer else MaterialTheme.colorScheme.surfaceContainerHighest, "modeBg"),
+                border = BorderStroke(2.dp, animatedColor(if (isSelected && !running) MaterialTheme.colorScheme.primary else Color.Transparent, "modeBorder")),
                 modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
             ) {
                 Column(

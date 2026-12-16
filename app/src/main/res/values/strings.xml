@@ -408,8 +408,7 @@
     <string name="heating_msg_not_connected">Nema veze sa serverom, izmena nije poslata.</string>
 
     <!-- House -->
-    <string name="house_temperature">Temperatura</string>
-    <string name="house_humidity">Vlažnost</string>
+    <string name="house_humidity_value">vlažnost %1$s</string>
     <string name="house_ac_section">Klime (sprat)</string>
     <string name="history_ac_title">Klime kroz vreme</string>
     <string name="history_ac_temperature">U sobi (senzor klime)</string>
@@ -946,6 +945,8 @@
     <string name="solar_bridge_offline_detail">Vrednosti ispod su poslednje poznate.</string>
     <string name="solar_inverter_offline">Inverter ne odgovara na Modbus</string>
     <string name="solar_inverter_offline_detail">Most radi, ali inverter (%1$s) ne odgovara.</string>
+    <string name="solar_technical_show">Tehnički podaci</string>
+    <string name="solar_technical_hide">Sakrij tehničke podatke</string>
     <string name="solar_now">Sada</string>
     <string name="solar_pv">Paneli</string>
     <string name="solar_house">Kuća troši</string>

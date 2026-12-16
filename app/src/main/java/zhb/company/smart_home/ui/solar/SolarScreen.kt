@@ -3,6 +3,7 @@ package zhb.company.smart_home.ui.solar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
@@ -61,6 +62,12 @@ import zhb.company.smart_home.ui.history.HistoryViewModel
 import zhb.company.smart_home.ui.history.SolarHistoryCard
 import zhb.company.smart_home.ui.theme.AppTheme
 import zhb.company.smart_home.ui.format.Numbers
+import zhb.company.smart_home.ui.components.animatedItem
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 
 @Composable
 fun SolarScreen(viewModel: SolarViewModel = koinViewModel(), historyViewModel: HistoryViewModel = koinViewModel()) {
@@ -75,12 +82,13 @@ private typealias Tile = @Composable (Modifier) -> Unit
 @Composable
 private fun SolarContent(ui: SolarUiState, history: HistoryState = HistoryState()) {
     val s = ui.state
+    var technical by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item {
+        animatedItem("solar-header") {
             ScreenHeader(
                 title = stringResource(R.string.solar_title),
                 subtitle = ui.info?.model,
@@ -90,14 +98,14 @@ private fun SolarContent(ui: SolarUiState, history: HistoryState = HistoryState(
             }
         }
         if (ui.bridgeOnline == false) {
-            item {
+            animatedItem("solar-bridge") {
                 AlertBanner(
                     Icons.Outlined.CloudOff, stringResource(R.string.solar_bridge_offline), Tone.DANGER,
                     detail = stringResource(R.string.solar_bridge_offline_detail),
                 )
             }
         } else if (s != null && !s.online) {
-            item {
+            animatedItem("solar-inverter") {
                 AlertBanner(
                     Icons.Outlined.WarningAmber, stringResource(R.string.solar_inverter_offline), Tone.WARNING,
                     detail = stringResource(R.string.solar_inverter_offline_detail, ui.info?.host ?: NO_VALUE),
@@ -105,7 +113,7 @@ private fun SolarContent(ui: SolarUiState, history: HistoryState = HistoryState(
             }
         }
         s?.alarms?.takeIf { it.isNotEmpty() }?.let { alarms ->
-            item {
+            animatedItem("solar-alarms") {
                 AlertBanner(
                     Icons.Outlined.WarningAmber, stringResource(R.string.solar_alarms), Tone.DANGER,
                     detail = alarms.joinToString(", "),
@@ -113,23 +121,32 @@ private fun SolarContent(ui: SolarUiState, history: HistoryState = HistoryState(
             }
         }
         if (s == null) {
-            item {
+            animatedItem("solar-waiting") {
                 DashboardCard {
                     Text(stringResource(R.string.solar_waiting), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             return@LazyColumn
         }
-        item { NowCard(s) }
-        item { TodayCard(s) }
-        item { SolarHistoryCard(history) }
-        item { ChartCard(ui.samples) }
-        item { EnergyCard(s) }
-        item { StringsCard(s) }
-        item { InverterCard(s, ui.info?.ratedPower) }
-        item { InverterPhasesCard(s) }
-        item { MeterCard(s) }
-        item {
+        animatedItem("solar-Now") { NowCard(s) }
+        animatedItem("solar-Today") { TodayCard(s) }
+        animatedItem("solar-SolarHistory") { SolarHistoryCard(history) }
+        animatedItem("solar-Chart") { ChartCard(ui.samples) }
+        animatedItem("solar-Energy") { EnergyCard(s) }
+        // For a fault or curiosity, not for every day; an alarm is always at the top.
+        animatedItem("solar-technical") {
+            TextButton(onClick = { technical = !technical }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(if (technical) R.string.solar_technical_hide else R.string.solar_technical_show))
+                Icon(if (technical) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
+            }
+        }
+        if (technical) {
+            animatedItem("solar-Strings") { StringsCard(s) }
+            animatedItem("solar-Inverter") { InverterCard(s, ui.info?.ratedPower) }
+            animatedItem("solar-InverterPhases") { InverterPhasesCard(s) }
+            animatedItem("solar-Meter") { MeterCard(s) }
+        }
+        animatedItem("solar-updated") {
             Text(
                 stringResource(
                     R.string.solar_updated,
