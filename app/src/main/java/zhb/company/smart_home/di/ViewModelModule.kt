@@ -53,7 +53,7 @@ val viewModelModule = module {
     viewModel {
         WallViewModel(
             mqtt = get(), node1 = get(), node2 = get(), node5 = get(), node6 = get(),
-            weather = get(), reporter = get(), wallMode = get(), history = get(),
+            weather = get(), reporter = get(), wallMode = get(), solar = get(), history = get(),
         )
     }
 }

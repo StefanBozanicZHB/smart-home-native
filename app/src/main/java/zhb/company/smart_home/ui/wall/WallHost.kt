@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -69,6 +70,18 @@ fun WallHost(activity: Activity, darkTheme: Boolean, lastTouchMs: LongState) {
                 night = !showApp && (hour >= NIGHT_START || hour < NIGHT_END) && now - touch > NIGHT_WAKE_MS
                 delay(5_000)
             }
+        }
+    }
+    // The system takes full screen away now and then (the tablet starts behind the lock screen, SystemUI
+    // restarts) and its bars would then stay over the clock and the settings icon: hide them again.
+    LaunchedEffect(Unit) {
+        val window = activity.window
+        while (true) {
+            delay(5_000)
+            val insets = ViewCompat.getRootWindowInsets(window.decorView) ?: continue
+            // Asked one by one: isVisible of several types is true only when all of them are shown.
+            val shown = insets.isVisible(WindowInsetsCompat.Type.statusBars()) || insets.isVisible(WindowInsetsCompat.Type.navigationBars())
+            if (shown) WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
         }
     }
     SideEffect(night) { reporter.night.value = night }

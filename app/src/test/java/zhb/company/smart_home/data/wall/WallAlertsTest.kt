@@ -78,4 +78,37 @@ class WallAlertsTest {
         alerts.dismiss(alerts.alerts.value.single().id)
         assertTrue(alerts.alerts.value.isEmpty())
     }
+
+    private fun gate(state: String, retained: Boolean = false, id: String = "plac") =
+        alerts.onMessage("bozaSub/kuca/kapija/$id/state", """{"state":"$state","position":0,"online":true,"name":"Plac"}""", retained)
+
+    @Test
+    fun `a gate pops up once when it starts to open`() {
+        gate("closed", retained = true)
+        listOf("opening", "opening", "open", "open", "closing", "closed").forEach { gate(it) }
+        assertEquals("Plac", (alerts.alerts.value.single() as WallAlert.GateOpening).name)
+        gate("opening")
+        assertEquals(2, alerts.alerts.value.size)
+    }
+
+    @Test
+    fun `pedestrian opening is one alert, with or without the motor seen`() {
+        gate("closed")
+        listOf("opening", "pedestrian").forEach { gate(it) }
+        assertEquals(1, alerts.alerts.value.size)
+        gate("closed")
+        gate("pedestrian")
+        assertEquals(2, alerts.alerts.value.size)
+    }
+
+    @Test
+    fun `retained, first and unknown gate states stay silent`() {
+        gate("opening", retained = true)
+        gate("opening")
+        gate("open")
+        gate("unknown")
+        gate("open")
+        gate("open", id = "dvoriste")
+        assertTrue(alerts.alerts.value.isEmpty())
+    }
 }

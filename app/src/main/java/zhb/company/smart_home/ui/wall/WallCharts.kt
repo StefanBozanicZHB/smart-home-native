@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import zhb.company.smart_home.domain.wall.HourForecast
 import zhb.company.smart_home.domain.wall.MoonPhase
+import zhb.company.smart_home.domain.wall.GridFlow
 import zhb.company.smart_home.domain.wall.PumpRun
+import zhb.company.smart_home.domain.wall.WallSolar
 import zhb.company.smart_home.domain.wall.WeatherKind
 
 /** The wall's own palette (from the approved prototype): calm panels, color only where it means something. */
@@ -292,6 +294,8 @@ data class SkyScene(
     val poolPump: Boolean = false,
     /** The sprinklers water (Node 1): drops over the grass. */
     val sprinklers: Boolean = false,
+    /** Panels on the roof (glowing while they produce) and the direction on the wire to the grid pole. */
+    val solar: WallSolar = WallSolar(),
 )
 
 /**
@@ -301,7 +305,9 @@ data class SkyScene(
  * coloured and the body sits where it is now; by day a Moon that is up shows faintly on the same arc.
  * The house shows what the house is doing: a lit window at night, smoke while the heat pump runs, a
  * glowing lamp when the yard lights are on, a fountain while the fountain runs, a note while the
- * radio plays, waves in the pool while its pump runs and drops while the sprinklers water.
+ * radio plays, waves in the pool while its pump runs and drops while the sprinklers water. The panels
+ * on the roof glow while they produce, and small chevrons on the wire to the grid pole point to
+ * the pole when the house gives power away (green) and to the house when it takes it.
  */
 @Composable
 fun SkyArc(scene: SkyScene, modifier: Modifier) {
@@ -339,44 +345,80 @@ fun SkyArc(scene: SkyScene, modifier: Modifier) {
                 List(14) { Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * horizonY * 0.75f) to (0.6f + rnd.nextFloat()) }
             } else emptyList()
 
-            // The house, standing on the horizon in the middle: walls, roof, chimney, door, window.
+            // [u] for the sky, [k] for the house, [g] for what stands around it.
             val u = density
+            val k = 1.3f * density
+            val g = 1.2f * density
+            // The house, standing on the horizon in the middle: walls, roof, chimney, door, window.
             val cx = size.width / 2
-            val hw = 34 * u
-            val hh = 22 * u
+            val hw = 34 * k
+            val hh = 22 * k
             val wallTop = horizonY - hh
-            val roofTop = wallTop - 18 * u
+            val roofTop = wallTop - 18 * k
+            val eaveX = cx - hw * 0.62f
             val roof = Path().apply {
-                moveTo(cx - hw * 0.62f, wallTop)
+                moveTo(eaveX, wallTop)
                 lineTo(cx, roofTop)
                 lineTo(cx + hw * 0.62f, wallTop)
                 close()
             }
-            val chimney = androidx.compose.ui.geometry.Rect(cx + hw * 0.18f, roofTop + 5 * u, cx + hw * 0.32f, wallTop - 4 * u)
-            val window = androidx.compose.ui.geometry.Rect(cx + 3 * u, wallTop + 6 * u, cx + 12 * u, wallTop + 14 * u)
-            val door = androidx.compose.ui.geometry.Rect(cx - 12 * u, wallTop + 8 * u, cx - 4 * u, horizonY)
-            // The yard lamp to the right, the fountain to the left.
-            val lampX = cx + hw * 0.5f + 16 * u
-            val lampTop = horizonY - 24 * u
-            val fx = cx - hw * 0.5f - 22 * u
-            val basin = androidx.compose.ui.geometry.Rect(fx - 12 * u, horizonY - 7 * u, fx + 12 * u, horizonY + 7 * u)
-            // Pool to the far right (always there, waves while the pump runs); sprinkler to the far left.
-            val pool = androidx.compose.ui.geometry.Rect(lampX + 12 * u, horizonY - 5 * u, lampX + 40 * u, horizonY)
-            val sx = fx - 30 * u
+            val chimney = androidx.compose.ui.geometry.Rect(cx + hw * 0.18f, roofTop + 5 * k, cx + hw * 0.32f, wallTop - 4 * k)
+            val window = androidx.compose.ui.geometry.Rect(cx + 3 * k, wallTop + 6 * k, cx + 12 * k, wallTop + 14 * k)
+            val door = androidx.compose.ui.geometry.Rect(cx - 12 * k, wallTop + 8 * k, cx - 4 * k, horizonY)
+            // To the right the yard lamp, the pool (always there, waves while the pump runs) and the grid
+            // pole; to the left the fountain and the sprinkler. All of it fits under the arc.
+            val lampX = cx + 33 * u
+            val lampTop = horizonY - 24 * g
+            val pool = androidx.compose.ui.geometry.Rect(lampX + 4 * u, horizonY - 5 * g, lampX + 4 * u + 28 * g, horizonY)
+            // Low and close enough that the crossarm stays clear of the arc.
+            val poleX = pool.right + 5 * u
+            val poleTop = horizonY - 46 * u
+            val fx = cx - 45 * u
+            val basin = androidx.compose.ui.geometry.Rect(fx - 12 * g, horizonY - 7 * g, fx + 12 * g, horizonY + 7 * g)
+            val sx = fx - 32 * u
             val spray = Path().apply {
-                moveTo(sx - 13 * u, horizonY - 2 * u)
-                quadraticTo(sx, horizonY - 20 * u, sx + 13 * u, horizonY - 2 * u)
+                moveTo(sx - 13 * g, horizonY - 2 * g)
+                quadraticTo(sx, horizonY - 20 * g, sx + 13 * g, horizonY - 2 * g)
+            }
+            // Solar panels: a slab lying on the left slope of the roof, split into three.
+            val eave = Offset(eaveX, wallTop)
+            val slope = Offset(cx, roofTop) - eave
+            val outward = Offset(slope.y, -slope.x) / slope.getDistance() * (2.4f * k)
+            val panels = List(3) { i -> eave + slope * (0.10f + 0.27f * i) + outward to eave + slope * (0.10f + 0.27f * i + 0.24f) + outward }
+            // The wire from the roof to the pole, passing above the yard lamp.
+            val wireFrom = Offset(cx + 14 * k, wallTop - 6 * k)
+            val wireTo = Offset(poleX, poleTop + 5 * u)
+            val wireMid = Offset((wireFrom.x + wireTo.x) / 2, (wireFrom.y + wireTo.y) / 2 + 3 * u)
+            val wire = Path().apply {
+                moveTo(wireFrom.x, wireFrom.y)
+                quadraticTo(wireMid.x, wireMid.y, wireTo.x, wireTo.y)
+            }
+            // Which way the power goes: three small chevrons sitting on the wire, stronger towards the end.
+            val grid = scene.solar.grid
+            val chevrons = if (grid == null) emptyList() else List(3) { i ->
+                val dir = if (grid == GridFlow.TO_GRID) 1f else -1f
+                val t = 0.58f + dir * (i - 1) * 0.11f
+                fun onWire(t: Float) = wireFrom * ((1 - t) * (1 - t)) + wireMid * (2 * t * (1 - t)) + wireTo * (t * t)
+                val tip = onWire(t + dir * 0.02f)
+                val along = (onWire(t + dir * 0.03f) - onWire(t - dir * 0.03f)).let { it / it.getDistance() }
+                val back = tip - along * (2.6f * u)
+                val side = Offset(-along.y, along.x) * (2.6f * u)
+                Path().apply {
+                    moveTo(back.x + side.x, back.y + side.y)
+                    lineTo(tip.x, tip.y)
+                    lineTo(back.x - side.x, back.y - side.y)
+                } to 0.45f + 0.2f * i
             }
             // A note between the roof and the fountain while the radio plays.
-            val noteX = cx - hw * 0.62f - 6 * u
-            val noteY = roofTop + 10 * u
+            val noteX = eaveX - 9 * u
+            val noteY = roofTop + 8 * g
             val jet = Path().apply {
-                moveTo(fx, horizonY - 5 * u)
-                lineTo(fx, horizonY - 20 * u)
-                moveTo(fx, horizonY - 20 * u)
-                quadraticTo(fx - 9 * u, horizonY - 24 * u, fx - 11 * u, horizonY - 7 * u)
-                moveTo(fx, horizonY - 20 * u)
-                quadraticTo(fx + 9 * u, horizonY - 24 * u, fx + 11 * u, horizonY - 7 * u)
+                moveTo(fx, horizonY - 5 * g)
+                lineTo(fx, horizonY - 20 * g)
+                moveTo(fx, horizonY - 20 * g)
+                quadraticTo(fx - 9 * g, horizonY - 24 * g, fx - 11 * g, horizonY - 7 * g)
+                moveTo(fx, horizonY - 20 * g)
+                quadraticTo(fx + 9 * g, horizonY - 24 * g, fx + 11 * g, horizonY - 7 * g)
             }
 
             onDrawBehind {
@@ -400,60 +442,73 @@ fun SkyArc(scene: SkyScene, modifier: Modifier) {
                 // Smoke while heating: puffs rising and drifting right of the chimney.
                 if (scene.heating) {
                     listOf(Triple(0f, 3f, 0.6f), Triple(5f, 4.2f, 0.45f), Triple(11f, 5.4f, 0.3f)).forEachIndexed { i, (dx, r, a) ->
-                        drawCircle(c.muted.copy(alpha = a), r * u, Offset(chimney.center.x + dx * u, chimney.top - (5 + i * 8) * u))
+                        drawCircle(c.muted.copy(alpha = a), r * k, Offset(chimney.center.x + dx * k, chimney.top - (5 + i * 8) * k))
                     }
                 }
                 drawRect(c.muted, chimney.topLeft, chimney.size)
                 drawRect(c.muted, Offset(cx - hw / 2, wallTop), Size(hw, hh))
                 drawPath(roof, c.muted)
                 drawRect(c.panel, door.topLeft, door.size)
-                if (scene.night) drawRect(c.accent.copy(alpha = 0.25f), window.inflate(3 * u).topLeft, window.inflate(3 * u).size)
+                if (scene.night) drawRect(c.accent.copy(alpha = 0.25f), window.inflate(3 * k).topLeft, window.inflate(3 * k).size)
                 drawRect(if (scene.night) c.accent else c.panel, window.topLeft, window.size)
 
+                // Panels: blue when idle, glowing in the sun's color while they produce.
+                panels.forEach { (from, to) ->
+                    if (scene.solar.producing) drawLine(c.accent.copy(alpha = 0.22f), from, to, 10f * k, StrokeCap.Round)
+                }
+                panels.forEach { (from, to) -> drawLine(if (scene.solar.producing) c.accent else c.cool.copy(alpha = 0.7f), from, to, 3.5f * k) }
+
+                // Grid pole with its crossarm, the wire, and which way the power goes.
+                drawPath(wire, c.muted.copy(alpha = 0.7f), style = Stroke(1f * u))
+                drawLine(c.muted, Offset(poleX, horizonY), Offset(poleX, poleTop), 2.2f * u)
+                drawLine(c.muted, Offset(poleX - 5.5f * u, poleTop + 5 * u), Offset(poleX + 5.5f * u, poleTop + 5 * u), 1.8f * u)
+                val flow = if (grid == GridFlow.TO_GRID) c.ok else c.fg
+                chevrons.forEach { (path, alpha) -> drawPath(path, flow.copy(alpha = alpha), style = Stroke(1.4f * u, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+
                 // Yard lamp: a post with a head; it glows when the lights are on.
-                drawLine(c.muted, Offset(lampX, horizonY), Offset(lampX, lampTop), 2f * u)
+                drawLine(c.muted, Offset(lampX, horizonY), Offset(lampX, lampTop), 2f * g)
                 if (scene.yardLights) {
-                    drawCircle(c.accent.copy(alpha = 0.18f), 14 * u, Offset(lampX, lampTop))
-                    drawCircle(c.accent.copy(alpha = 0.35f), 8 * u, Offset(lampX, lampTop))
-                    drawCircle(c.accent, 3.5f * u, Offset(lampX, lampTop))
+                    drawCircle(c.accent.copy(alpha = 0.18f), 14 * g, Offset(lampX, lampTop))
+                    drawCircle(c.accent.copy(alpha = 0.35f), 8 * g, Offset(lampX, lampTop))
+                    drawCircle(c.accent, 3.5f * g, Offset(lampX, lampTop))
                 } else {
-                    drawCircle(c.muted, 3f * u, Offset(lampX, lampTop))
+                    drawCircle(c.muted, 3f * g, Offset(lampX, lampTop))
                 }
 
                 // Fountain: shown only while it runs, a basin with a jet and two falling arcs.
                 if (scene.fountain) {
                     drawArc(c.muted, 0f, 180f, true, basin.topLeft, basin.size)
-                    drawPath(jet, c.cool, style = Stroke(2f * u, cap = StrokeCap.Round))
-                    drawCircle(c.cool, 1.6f * u, Offset(fx - 6 * u, horizonY - 26 * u))
-                    drawCircle(c.cool, 1.6f * u, Offset(fx + 6 * u, horizonY - 25 * u))
+                    drawPath(jet, c.cool, style = Stroke(2f * g, cap = StrokeCap.Round))
+                    drawCircle(c.cool, 1.6f * g, Offset(fx - 6 * g, horizonY - 26 * g))
+                    drawCircle(c.cool, 1.6f * g, Offset(fx + 6 * g, horizonY - 25 * g))
                 }
 
                 // Pool: a basin in the ground; two little waves while the pump runs.
-                drawRoundRect(c.cool.copy(alpha = 0.35f), pool.topLeft, pool.size, androidx.compose.ui.geometry.CornerRadius(2 * u))
+                drawRoundRect(c.cool.copy(alpha = 0.35f), pool.topLeft, pool.size, androidx.compose.ui.geometry.CornerRadius(2 * g))
                 if (scene.poolPump) {
-                    for (k in 0..1) {
-                        val wy = pool.top + (1.5f + k * 2f) * u
+                    for (row in 0..1) {
+                        val wy = pool.top + (1.5f + row * 2f) * g
                         val wave = Path().apply {
-                            moveTo(pool.left + 3 * u, wy)
-                            quadraticTo(pool.left + 8 * u, wy - 2.5f * u, pool.left + 13 * u, wy)
-                            quadraticTo(pool.left + 18 * u, wy + 2.5f * u, pool.left + 23 * u, wy)
+                            moveTo(pool.left + 3 * g, wy)
+                            quadraticTo(pool.left + 8 * g, wy - 2.5f * g, pool.left + 13 * g, wy)
+                            quadraticTo(pool.left + 18 * g, wy + 2.5f * g, pool.left + 23 * g, wy)
                         }
-                        drawPath(wave, c.cool, style = Stroke(1.4f * u, cap = StrokeCap.Round))
+                        drawPath(wave, c.cool, style = Stroke(1.4f * g, cap = StrokeCap.Round))
                     }
                 }
 
                 // Sprinkler: a head in the grass and an arc of drops while it waters.
                 if (scene.sprinklers) {
-                    drawRect(c.muted, Offset(sx - 1.5f * u, horizonY - 4 * u), Size(3 * u, 4 * u))
-                    drawPath(spray, c.cool.copy(alpha = 0.5f), style = Stroke(1.2f * u, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(1.5f * u, 3 * u))))
-                    listOf(-9f to -9f, -3f to -14f, 4f to -13f, 10f to -8f).forEach { (dx, dy) -> drawCircle(c.cool, 1.4f * u, Offset(sx + dx * u, horizonY + dy * u)) }
+                    drawRect(c.muted, Offset(sx - 1.5f * g, horizonY - 4 * g), Size(3 * g, 4 * g))
+                    drawPath(spray, c.cool.copy(alpha = 0.5f), style = Stroke(1.2f * g, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(1.5f * g, 3 * g))))
+                    listOf(-9f to -9f, -3f to -14f, 4f to -13f, 10f to -8f).forEach { (dx, dy) -> drawCircle(c.cool, 1.4f * g, Offset(sx + dx * g, horizonY + dy * g)) }
                 }
 
                 // Radio: a quaver (head, stem, flag) next to the roof.
                 if (scene.radio) {
-                    drawOval(c.accent, Offset(noteX - 4 * u, noteY - 2.5f * u), Size(5.5f * u, 4 * u))
-                    drawLine(c.accent, Offset(noteX + 1.2f * u, noteY), Offset(noteX + 1.2f * u, noteY - 12 * u), 1.4f * u)
-                    drawLine(c.accent, Offset(noteX + 1.2f * u, noteY - 12 * u), Offset(noteX + 5.5f * u, noteY - 8 * u), 1.4f * u, StrokeCap.Round)
+                    drawOval(c.accent, Offset(noteX - 4 * g, noteY - 2.5f * g), Size(5.5f * g, 4 * g))
+                    drawLine(c.accent, Offset(noteX + 1.2f * g, noteY), Offset(noteX + 1.2f * g, noteY - 12 * g), 1.4f * g)
+                    drawLine(c.accent, Offset(noteX + 1.2f * g, noteY - 12 * g), Offset(noteX + 5.5f * g, noteY - 8 * g), 1.4f * g, StrokeCap.Round)
                 }
 
                 if (scene.main.riseMs != null) drawCircle(if (scene.night) c.fg else c.accent, 3 * u, Offset(left, horizonY))

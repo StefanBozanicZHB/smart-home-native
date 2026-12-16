@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
 import androidx.compose.material.icons.automirrored.outlined.DirectionsBike
 import androidx.compose.material.icons.outlined.Newspaper
+import androidx.compose.material.icons.outlined.Fence
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Wifi
@@ -50,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -100,6 +102,7 @@ import zhb.company.smart_home.domain.wall.RainNotice
 import zhb.company.smart_home.domain.wall.MoonPhaseName
 import zhb.company.smart_home.domain.wall.MoonTimes
 import zhb.company.smart_home.domain.wall.SunTimes
+import zhb.company.smart_home.domain.wall.WallSolar
 import zhb.company.smart_home.domain.wall.WeatherKind
 import zhb.company.smart_home.ui.format.NO_VALUE
 import zhb.company.smart_home.ui.format.Readings
@@ -138,6 +141,7 @@ fun WallScreen(darkTheme: Boolean, night: Boolean, onOpenApp: () -> Unit, viewMo
                             fountain = state.yard?.fountainOn == true,
                             poolPump = state.yard?.poolPump == true,
                             sprinklers = state.yard?.wateringNow == true,
+                            solar = state.solar,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
@@ -406,7 +410,7 @@ private fun AirAndActivities(air: AirQuality?, activities: List<ActivityAdvice>)
     val levels = stringArrayResource(R.array.wall_air_levels)
     val reasons = stringArrayResource(R.array.wall_activity_reasons)
     val names = stringArrayResource(R.array.wall_activities)
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             val level = air?.level
             Row(verticalAlignment = Alignment.Bottom) {
@@ -439,7 +443,8 @@ private fun AirAndActivities(air: AirQuality?, activities: List<ActivityAdvice>)
                 Fitness.FAIR -> c.accent
                 Fitness.BAD -> c.bad
             }
-            Column(Modifier.width(50.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            // As wide as its word, so the last one ends at the same edge as the wind above.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
                     when (a.activity) {
                         Activity.WALK -> Icons.AutoMirrored.Outlined.DirectionsWalk
@@ -528,6 +533,7 @@ private fun SunPanel(
     fountain: Boolean,
     poolPump: Boolean,
     sprinklers: Boolean,
+    solar: WallSolar,
     modifier: Modifier,
     radio: RadioPlayer = koinInject(),
 ) {
@@ -571,6 +577,7 @@ private fun SunPanel(
         radio = radioPlaying,
         poolPump = poolPump,
         sprinklers = sprinklers,
+        solar = solar,
     )
     Panel(modifier, padding = 12) {
         Head(stringResource(R.string.wall_sun)) {
@@ -698,13 +705,10 @@ private fun HeatingPanel(h: WallHeating, nowMs: Long) {
             }
         }
         RunStrip(h.today.runs, dayStart, nowMs, Modifier.padding(top = 10.dp).fillMaxWidth().height(20.dp).clip(RoundedCornerShape(5.dp)))
-        Row(Modifier.fillMaxWidth().padding(top = 3.dp)) {
-            listOf("0", "6", "12", "18", "24").forEachIndexed { i, t ->
-                Text(t, color = c.muted, fontSize = 11.sp, modifier = Modifier.weight(1f), textAlign = when (i) {
-                    0 -> androidx.compose.ui.text.style.TextAlign.Start
-                    4 -> androidx.compose.ui.text.style.TextAlign.End
-                    else -> androidx.compose.ui.text.style.TextAlign.Center
-                })
+        // Each hour under its place on the strip (equal columns would pull 6 and 18 towards the middle).
+        Box(Modifier.fillMaxWidth().padding(top = 3.dp)) {
+            listOf(0, 6, 12, 18, 24).forEach { h ->
+                Text("$h", color = c.muted, fontSize = 11.sp, modifier = Modifier.align(BiasAlignment(h / 12f - 1f, 0f)))
             }
         }
     }
@@ -967,6 +971,7 @@ private fun AlertCard(a: WallAlert, onDismiss: () -> Unit) {
     val c = LocalWallColors.current
     val (color, icon) = when (a) {
         is WallAlert.DoorOpened -> c.ok to Icons.Outlined.MeetingRoom
+        is WallAlert.GateOpening -> c.ok to Icons.Outlined.Fence
         is WallAlert.DoorDenied -> c.accent to Icons.Outlined.MeetingRoom
         is WallAlert.HeatingSafeMode -> c.warm to Icons.Outlined.LocalFireDepartment
         is WallAlert.NodeOffline -> c.accent to Icons.Outlined.WifiOff
@@ -976,6 +981,7 @@ private fun AlertCard(a: WallAlert, onDismiss: () -> Unit) {
     }
     val title = when (a) {
         is WallAlert.DoorOpened -> stringResource(R.string.wall_alert_door_opened)
+        is WallAlert.GateOpening -> stringResource(R.string.wall_alert_gate_opening, a.name)
         is WallAlert.DoorDenied -> stringResource(if (a.method == AccessMethod.PHONE) R.string.wall_alert_door_denied_phone else R.string.wall_alert_door_denied)
         is WallAlert.HeatingSafeMode -> stringResource(R.string.wall_alert_safe_mode)
         is WallAlert.NodeOffline -> stringResource(R.string.wall_alert_node_offline, a.label)
@@ -994,7 +1000,7 @@ private fun AlertCard(a: WallAlert, onDismiss: () -> Unit) {
         is WallAlert.DoorDenied -> stringResource(R.string.wall_alert_door_denied_detail)
         is WallAlert.HeatingSafeMode -> zhb.company.smart_home.ui.heating.safeModeText(a.reason)
         is WallAlert.NodeOffline -> stringResource(R.string.wall_alert_node_offline_detail)
-        is WallAlert.NodeBack -> null
+        is WallAlert.NodeBack, is WallAlert.GateOpening -> null
         is WallAlert.RainSoon -> if (a.skipWatering) stringResource(R.string.wall_alert_rain_watering) else null
         is WallAlert.Frost -> stringResource(
             if (a.hard) R.string.wall_alert_frost_hard else R.string.wall_alert_frost_first,

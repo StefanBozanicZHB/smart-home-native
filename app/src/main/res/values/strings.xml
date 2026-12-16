@@ -918,6 +918,7 @@
     <string name="wall_alert_frost_first">Prvi mraz posle toplijih noći, najhladnije oko %1$s. Zaštiti biljke i vodu u dvorištu.</string>
     <string name="wall_alert_frost_hard">Jak mraz, najhladnije oko %1$s. Proveri vodu u dvorištu i bazen.</string>
     <string name="wall_alert_door_opened">Ulazna vrata otvorena</string>
+    <string name="wall_alert_gate_opening">Kapija „%1$s“ se otvara</string>
     <string name="wall_alert_door_denied">Nepoznata kartica na ulaznim vratima</string>
     <string name="wall_alert_door_denied_phone">Nepoznat telefon na ulaznim vratima</string>
     <string name="wall_alert_door_denied_detail">Vrata nisu otvorena.</string>

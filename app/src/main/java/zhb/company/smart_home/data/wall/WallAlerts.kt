@@ -15,6 +15,8 @@ import zhb.company.smart_home.data.mqtt.NodeStatus
 import zhb.company.smart_home.data.mqtt.SmartHomeRepository
 import zhb.company.smart_home.domain.door.AccessMethod
 import zhb.company.smart_home.domain.door.Node3Json
+import zhb.company.smart_home.domain.gate.GateJson
+import zhb.company.smart_home.domain.gate.GatePhase
 import zhb.company.smart_home.domain.heating.Node5Json
 import zhb.company.smart_home.ui.system.NodeLabels
 
@@ -25,6 +27,9 @@ sealed interface WallAlert {
 
     /** Someone came in: by card ([name] when the card is known), the button inside, or the app. */
     data class DoorOpened(override val id: Long, override val atMs: Long, val method: AccessMethod?, val name: String?) : WallAlert
+
+    /** A yard gate starts to open (also for walking through), from any remote, app or voice. */
+    data class GateOpening(override val id: Long, override val atMs: Long, val name: String) : WallAlert
 
     /** A card or phone the door does not know was held to the reader. */
     data class DoorDenied(override val id: Long, override val atMs: Long, val method: AccessMethod?) : WallAlert
@@ -46,7 +51,8 @@ sealed interface WallAlert {
 /**
  * Events worth a glance on the wall, as they happen (never from retained messages, so a reconnect
  * does not replay old ones): the front door (`node3/access`), the heating's safe mode
- * (`node5/safe_mode`, not the 5 min `startup` after a node restart) and nodes going offline or coming
+ * (`node5/safe_mode`, not the 5 min `startup` after a node restart), the yard gates starting to open
+ * (`kapija/<id>/state`) and nodes going offline or coming
  * back. [alerts] holds the ones still on screen, oldest first; each stays [showMs] (warnings longer).
  */
 class WallAlerts(
@@ -66,6 +72,9 @@ class WallAlerts(
     /** Last known status per active node; only ONLINE ↔ OFFLINE changes count (not UNKNOWN). */
     private var nodes: Map<String, NodeStatus> = emptyMap()
 
+    /** Last known phase per gate ([GatePhase.UNKNOWN] is skipped), from retained messages too. */
+    private val gates = mutableMapOf<String, GatePhase>()
+
     init {
         mqtt.addMessageListener(::onMessage)
         scope?.launch {
@@ -84,6 +93,7 @@ class WallAlerts(
     fun expire(nowMs: Long = clock()) = _alerts.update { list -> list.filter { nowMs - it.atMs < showMs(it) } }
 
     internal fun onMessage(topic: String, payload: String, retained: Boolean) {
+        if (topic.startsWith(GateJson.BASE)) return onGate(topic, payload, retained)
         if (retained) {
             // Remember the state without showing it, so the next live change is compared with it.
             if (topic == SAFE_MODE_TOPIC) Node5Json.parseSafeMode(payload)?.let { safeActive = it.active }
@@ -99,6 +109,22 @@ class WallAlerts(
                 if (m.active && !was && m.reason != STARTUP) add(WallAlert.HeatingSafeMode(next(), clock(), m.reason))
             }
         }
+    }
+
+    /**
+     * Once per opening: when the motor starts, or when a closed gate is suddenly open (the start was
+     * missed). Stopping, closing and the repeats every 30 s stay silent.
+     */
+    private fun onGate(topic: String, payload: String, retained: Boolean) {
+        val id = topic.removePrefix(GateJson.BASE).removeSuffix(GATE_STATE)
+        if (!topic.endsWith(GATE_STATE) || id.contains('/')) return
+        val gate = GateJson.parseState(id, payload) ?: return
+        if (gate.phase == GatePhase.UNKNOWN) return
+        val was = gates.put(id, gate.phase)
+        if (retained) return
+        val starts = gate.phase == GatePhase.OPENING && was != GatePhase.OPENING
+        val missed = was == GatePhase.CLOSED && (gate.phase == GatePhase.OPEN || gate.phase == GatePhase.PEDESTRIAN)
+        if (starts || missed) add(WallAlert.GateOpening(next(), clock(), gate.name))
     }
 
     internal fun onNodes(now: Map<String, NodeStatus>) {
@@ -118,13 +144,14 @@ class WallAlerts(
 
     companion object {
         const val MAX = 3
+        private const val GATE_STATE = "/state"
         private const val STARTUP = "startup"
         private const val ACCESS_TOPIC = Node3Topics.BASE + Node3Topics.ACCESS
         private const val SAFE_MODE_TOPIC = "bozaSub/kuca/${Node5Topics.REAL}/${Node5Topics.SAFE_MODE}"
 
         /** Information 8 s; warnings (unknown card, safe mode, node offline) 30 s or until tapped. */
         fun showMs(alert: WallAlert): Long = when (alert) {
-            is WallAlert.DoorOpened, is WallAlert.NodeBack -> 8_000L
+            is WallAlert.DoorOpened, is WallAlert.GateOpening, is WallAlert.NodeBack -> 8_000L
             else -> 30_000L
         }
     }

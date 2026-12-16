@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
@@ -26,6 +27,7 @@ import zhb.company.smart_home.data.history.HistoryRepository
 import zhb.company.smart_home.data.mqtt.MqttConnectionState
 import zhb.company.smart_home.data.mqtt.NodeStatus
 import zhb.company.smart_home.data.mqtt.SmartHomeRepository
+import zhb.company.smart_home.data.solar.SolarRepository
 import zhb.company.smart_home.data.wall.TabletBattery
 import zhb.company.smart_home.data.wall.TabletReporter
 import zhb.company.smart_home.data.wall.WallMode
@@ -41,6 +43,7 @@ import zhb.company.smart_home.domain.wall.AirQuality
 import zhb.company.smart_home.domain.wall.Forecast
 import zhb.company.smart_home.domain.wall.OutdoorNow
 import zhb.company.smart_home.domain.wall.SunTimes
+import zhb.company.smart_home.domain.wall.WallSolar
 import zhb.company.smart_home.domain.wall.WeatherKind
 import zhb.company.smart_home.domain.wall.FrostNotice
 import zhb.company.smart_home.domain.wall.RainNotice
@@ -96,6 +99,7 @@ data class WallState(
     val rooms: List<WallRoom> = emptyList(),
     val heating: WallHeating? = null,
     val yard: WallYard? = null,
+    val solar: WallSolar = WallSolar(),
     val footer: WallFooter = WallFooter(0, NodeLabels.ACTIVE.size, false, null),
     val problem: WallProblem? = null,
     val air: AirQuality? = null,
@@ -117,6 +121,7 @@ class WallViewModel(
     weather: WeatherRepository,
     reporter: TabletReporter,
     wallMode: WallMode,
+    solar: SolarRepository,
     private val history: HistoryRepository,
 ) : ViewModel() {
 
@@ -145,6 +150,11 @@ class WallViewModel(
 
     private val house = combine(mqtt.state, mqtt.connectionState, node5.snapshot, minute) { s, c, h, now -> Quad(s, c, h, now) }
     private val yard = combine(node1.snapshot, node2.state, node6.state) { n1, n2, n6 -> Triple(n1, n2, n6) }
+    // Only what the picture shows, so the readings every 10 s do not rebuild the whole wall.
+    private val solarNow = combine(solar.state, solar.bridgeOnline, minute) { s, online, _ ->
+        WallSolar.of(s, online, System.currentTimeMillis())
+    }.distinctUntilChanged()
+
     private val extras = combine(
         combine(weather.forecast, weather.air) { f, a -> f to a },
         reporter.battery, wallMode.problem, day, combine(month, monthLoaded) { m, l -> m to l },
@@ -152,7 +162,7 @@ class WallViewModel(
         Extras(fa.first, b, p, d, m.first, m.second, fa.second)
     }
 
-    val state: StateFlow<WallState> = combine(house, yard, extras) { (home, conn, heat, now), (n1, n2, n6), x ->
+    val state: StateFlow<WallState> = combine(house, yard, extras, solarNow) { (home, conn, heat, now), (n1, n2, n6), x, sun ->
         val connected = conn is MqttConnectionState.Connected
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
@@ -198,6 +208,7 @@ class WallViewModel(
                 wateringPaused = n1.state?.paused == true,
                 nextWatering = n1.state?.next,
             ),
+            solar = sun,
             footer = WallFooter(
                 nodesOnline = NodeLabels.ACTIVE.count { home.nodeStatus(it) == NodeStatus.ONLINE },
                 nodesTotal = NodeLabels.ACTIVE.size,
