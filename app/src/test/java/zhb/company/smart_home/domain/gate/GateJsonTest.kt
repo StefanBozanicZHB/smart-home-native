@@ -14,6 +14,7 @@ class GateJsonTest {
         )
         assertEquals(GateState("plac", "Plac", GatePhase.OPENING, 40, online = true, timestamp = 1797283766), s)
         assertEquals(true, s?.phase?.moving)
+        assertEquals(GatePhase.PEDESTRIAN, GateJson.parseState("plac", """{"state":"pedestrian","position":0,"online":true}""")?.phase)
     }
 
     @Test

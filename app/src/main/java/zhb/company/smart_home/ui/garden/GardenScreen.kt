@@ -104,6 +104,7 @@ import zhb.company.smart_home.ui.components.Tone
 import zhb.company.smart_home.ui.components.adaptiveColumns
 import zhb.company.smart_home.ui.components.animatedColor
 import zhb.company.smart_home.ui.components.animatedItem
+import zhb.company.smart_home.ui.gate.GateCards
 import zhb.company.smart_home.ui.components.isLargeFont
 import zhb.company.smart_home.ui.format.Durations
 import zhb.company.smart_home.ui.format.staleText
@@ -133,7 +134,7 @@ fun GardenScreen(onOpenPlan: () -> Unit, onOpenSchedules: () -> Unit = {}, viewM
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        GardenContent(state, viewModel::onIntent, onOpenPlan, onOpenSchedules)
+        GardenContent(state, viewModel::onIntent, onOpenPlan, onOpenSchedules, showGates = true)
         SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
     if (state.showLocationDialog) {
@@ -157,7 +158,14 @@ fun GardenScreen(onOpenPlan: () -> Unit, onOpenSchedules: () -> Unit = {}, viewM
 }
 
 @Composable
-private fun GardenContent(state: GardenState, onIntent: (GardenIntent) -> Unit, onOpenPlan: () -> Unit, onOpenSchedules: () -> Unit = {}) {
+private fun GardenContent(
+    state: GardenState,
+    onIntent: (GardenIntent) -> Unit,
+    onOpenPlan: () -> Unit,
+    onOpenSchedules: () -> Unit = {},
+    /** False in previews: the gates come with their own ViewModel. */
+    showGates: Boolean = false,
+) {
     val offline = stringResource(R.string.home_node_offline_tile)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -174,6 +182,8 @@ private fun GardenContent(state: GardenState, onIntent: (GardenIntent) -> Unit, 
         if (state.yardOnline && !state.outdoorSensorOk) {
             animatedItem("garden-2") { AlertBanner(Icons.Outlined.WarningAmber, stringResource(R.string.garden_sensor_missing), Tone.WARNING) }
         }
+        // Gates first: they are what is used most often from this screen.
+        if (showGates) animatedItem("garden-gates") { GateCards() }
         animatedItem("garden-3") { SprinklerCard(state, onIntent, onOpenPlan) }
         animatedItem("garden-4") { SoilMoistureCard() }
         animatedItem("garden-5") { SectionLabel(stringResource(R.string.garden_fountain_and_lights)) }

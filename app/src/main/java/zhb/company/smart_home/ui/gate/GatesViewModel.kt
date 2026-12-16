@@ -1,4 +1,4 @@
-package zhb.company.smart_home.ui.home
+package zhb.company.smart_home.ui.gate
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,6 +23,8 @@ data class GatesState(
     val selected: GateState? = null,
     /** Gates with a command on its way to the controller. */
     val sending: Set<String> = emptySet(),
+    /** The last command each gate acknowledged from this app, highlighted like in the TMT app. */
+    val lastCommand: Map<String, GateCommand> = emptyMap(),
 )
 
 sealed interface GatesIntent {
@@ -31,21 +33,23 @@ sealed interface GatesIntent {
     data class Send(val id: String, val command: GateCommand) : GatesIntent
 }
 
-/** Yard gates on the home screen: a tile per gate, controls in a dialog that shows the live state. */
+/** Yard gates at the top of the yard screen: a tile per gate, controls in a dialog that shows the live state. */
 class GatesViewModel(private val repository: GateRepository) : ViewModel() {
 
     private val selectedId = MutableStateFlow<String?>(null)
     private val sending = MutableStateFlow<Set<String>>(emptySet())
+    private val lastCommand = MutableStateFlow<Map<String, GateCommand>>(emptyMap())
 
     private val _messages = Channel<Int>(Channel.BUFFERED)
     /** String resources to show as a toast. */
     val messages = _messages.receiveAsFlow()
 
-    val state: StateFlow<GatesState> = combine(repository.gates, selectedId, sending) { gates, selected, busy ->
+    val state: StateFlow<GatesState> = combine(repository.gates, selectedId, sending, lastCommand) { gates, selected, busy, last ->
         GatesState(
             gates = gates.values.sortedBy { it.name.lowercase() },
             selected = selected?.let(gates::get),
             sending = busy,
+            lastCommand = last,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GatesState())
 
@@ -64,6 +68,7 @@ class GatesViewModel(private val repository: GateRepository) : ViewModel() {
         viewModelScope.launch {
             val outcome = repository.send(id, command)
             sending.update { it - id }
+            if (outcome is CommandOutcome.Accepted) lastCommand.update { it + (id to command) }
             messageFor(outcome)?.let { _messages.send(it) }
         }
     }

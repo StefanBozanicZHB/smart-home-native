@@ -1,15 +1,22 @@
-package zhb.company.smart_home.ui.home
+package zhb.company.smart_home.ui.gate
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.Fence
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -19,7 +26,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -34,16 +43,16 @@ import zhb.company.smart_home.ui.components.SectionLabel
 import zhb.company.smart_home.ui.components.TileGrid
 import zhb.company.smart_home.ui.components.adaptiveColumns
 
-/** "Kapije" on the home screen; nothing until the TMT bridge has reported a gate. */
+/** "Kapije" at the top of the yard screen; nothing until the TMT bridge has reported a gate. */
 @Composable
-fun HomeGates(viewModel: GatesViewModel = koinViewModel()) {
+fun GateCards(viewModel: GatesViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         viewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
     GatesContent(state, viewModel::onIntent)
-    state.selected?.let { GateDialog(it, it.id in state.sending, viewModel::onIntent) }
+    state.selected?.let { GateDialog(it, it.id in state.sending, state.lastCommand[it.id], viewModel::onIntent) }
 }
 
 @Composable
@@ -67,7 +76,7 @@ private fun GatesContent(state: GatesState, onIntent: (GatesIntent) -> Unit) {
     }
 }
 
-/** "zatvorena", "otvara se · 40 %", "zaustavljena · 60 %", "nema veze". */
+/** "zatvorena", "otvara se · 40 %", "otvorena za pešake", "zaustavljena · 60 %", "nema veze". */
 @Composable
 private fun gateStatus(gate: GateState): String {
     if (!gate.online) return stringResource(R.string.gate_offline)
@@ -79,15 +88,20 @@ private fun gateStatus(gate: GateState): String {
         GatePhase.OPENING -> if (pos != null && pos > 0) stringResource(R.string.gate_opening_at, pos) else stringResource(R.string.gate_opening)
         GatePhase.CLOSING -> stringResource(R.string.gate_closing)
         GatePhase.PARTIAL -> if (pos != null) stringResource(R.string.gate_partial_at, pos) else stringResource(R.string.gate_partial)
+        GatePhase.PEDESTRIAN -> stringResource(R.string.gate_pedestrian_open)
         GatePhase.UNKNOWN -> stringResource(R.string.gate_unknown)
     }
 }
 
-/** Controls for one gate. Stays open while the gate moves, so its progress is visible. */
+/**
+ * Controls for one gate, laid out like the TMT app: four buttons that are always available
+ * (a late or wrong state must never lock the gate out, e.g. after a pedestrian opening the
+ * controller reports position 0). The last command sent from here is highlighted.
+ * Stays open while the gate moves, so its progress is visible.
+ */
 @Composable
-private fun GateDialog(gate: GateState, sending: Boolean, onIntent: (GatesIntent) -> Unit) {
+private fun GateDialog(gate: GateState, sending: Boolean, last: GateCommand?, onIntent: (GatesIntent) -> Unit) {
     val enabled = gate.online && !sending
-    fun send(c: GateCommand) = onIntent(GatesIntent.Send(gate.id, c))
     AlertDialog(
         onDismissRequest = { onIntent(GatesIntent.Dismiss) },
         title = { Text(gate.name) },
@@ -97,33 +111,26 @@ private fun GateDialog(gate: GateState, sending: Boolean, onIntent: (GatesIntent
                     if (sending) stringResource(R.string.gate_sending) else gateStatus(gate),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                gate.position?.let { LinearProgressIndicator(progress = { it / 100f }, modifier = Modifier.fillMaxWidth()) }
-                // All controls stay available whatever the shown state, as in the TMT app: a state
-                // that is late or wrong must never lock the gate out (2026-12-14, stopped at 80 %).
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    val m = Modifier.weight(1f)
-                    FilledTonalButton(onClick = { send(GateCommand.OPEN) }, enabled = enabled && gate.phase != GatePhase.OPEN, modifier = m) {
-                        Text(stringResource(R.string.gate_do_open))
+                val shown = if (gate.phase == GatePhase.PEDESTRIAN) null else gate.position
+                shown?.let { LinearProgressIndicator(progress = { it / 100f }, modifier = Modifier.fillMaxWidth()) }
+                val buttons = listOf(
+                    Triple(GateCommand.OPEN, Icons.Outlined.Key, R.string.gate_do_open),
+                    Triple(GateCommand.CLOSE, Icons.Outlined.Lock, R.string.gate_do_close),
+                    Triple(GateCommand.STOP, Icons.Outlined.Pause, R.string.gate_stop),
+                    Triple(GateCommand.PEDESTRIAN, Icons.AutoMirrored.Outlined.DirectionsWalk, R.string.gate_pedestrian),
+                )
+                buttons.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        row.forEach { (command, icon, label) ->
+                            GateButton(
+                                icon, stringResource(label),
+                                highlighted = command == last || (command == GateCommand.STOP && gate.phase.moving),
+                                enabled = enabled,
+                                onClick = { onIntent(GatesIntent.Send(gate.id, command)) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
-                    FilledTonalButton(onClick = { send(GateCommand.CLOSE) }, enabled = enabled && gate.phase != GatePhase.CLOSED, modifier = m) {
-                        Text(stringResource(R.string.gate_do_close))
-                    }
-                }
-                if (gate.phase.moving) {
-                    Button(onClick = { send(GateCommand.STOP) }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.gate_stop))
-                    }
-                } else {
-                    OutlinedButton(onClick = { send(GateCommand.STOP) }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.gate_stop))
-                    }
-                }
-                OutlinedButton(
-                    onClick = { send(GateCommand.PEDESTRIAN) },
-                    enabled = enabled && gate.phase == GatePhase.CLOSED,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.gate_pedestrian))
                 }
                 Text(
                     stringResource(R.string.gate_via_cloud),
@@ -136,12 +143,28 @@ private fun GateDialog(gate: GateState, sending: Boolean, onIntent: (GatesIntent
     )
 }
 
+@Composable
+private fun GateButton(icon: ImageVector, label: String, highlighted: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val content: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 6.dp)) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+    }
+    val m = modifier.height(72.dp)
+    if (highlighted) {
+        FilledTonalButton(onClick = onClick, enabled = enabled, modifier = m) { content() }
+    } else {
+        OutlinedButton(onClick = onClick, enabled = enabled, modifier = m) { content() }
+    }
+}
+
 // ---- previews ------------------------------------------------------------------------------------
 
 private val PreviewGates = GatesState(
     gates = listOf(
         GateState("dvoriste", "Dvorište", GatePhase.OPENING, 40, online = true),
-        GateState("plac", "Plac", GatePhase.CLOSED, 0, online = true),
+        GateState("plac", "Plac", GatePhase.PEDESTRIAN, 0, online = true),
         GateState("treca", "Garaža", GatePhase.UNKNOWN, null, online = false),
     ),
 )
@@ -158,6 +181,6 @@ private fun GatesPreview() {
 @Composable
 private fun GateDialogPreview() {
     zhb.company.smart_home.ui.theme.SmartHomeTheme(darkTheme = false) {
-        GateDialog(PreviewGates.gates[0], sending = false) {}
+        GateDialog(PreviewGates.gates[0], sending = false, last = GateCommand.OPEN) {}
     }
 }

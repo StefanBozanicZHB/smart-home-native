@@ -21,6 +21,8 @@ class RadioCommandJsonTest {
         VoiceCommand.LightEffect,
         VoiceCommand.Ac(listOf(zhb.company.smart_home.domain.climate.AcUnit.BEDROOM), power = true, target = 22),
         VoiceCommand.Ac(zhb.company.smart_home.domain.climate.AcUnit.entries.toList(), power = false),
+        VoiceCommand.Gate(listOf("plac"), zhb.company.smart_home.domain.gate.GateCommand.OPEN),
+        VoiceCommand.Gate(listOf("plac", "dvoriste"), zhb.company.smart_home.domain.gate.GateCommand.PEDESTRIAN),
         VoiceCommand.Ac(listOf(zhb.company.smart_home.domain.climate.AcUnit.SMALL_ROOM), mode = zhb.company.smart_home.domain.climate.AcMode.COOL),
     )
 

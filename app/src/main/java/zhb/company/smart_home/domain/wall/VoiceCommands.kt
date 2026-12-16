@@ -3,6 +3,7 @@ package zhb.company.smart_home.domain.wall
 import java.text.Normalizer
 import zhb.company.smart_home.domain.climate.AcMode
 import zhb.company.smart_home.domain.climate.AcUnit
+import zhb.company.smart_home.domain.gate.GateCommand
 
 /** What a spoken sentence asks the wall radio to do. */
 sealed interface VoiceCommand {
@@ -36,6 +37,9 @@ sealed interface VoiceCommand {
 
     /** Air conditioners upstairs ([units]: one room or all); null fields stay as they are. */
     data class Ac(val units: List<AcUnit>, val power: Boolean? = null, val mode: AcMode? = null, val target: Int? = null) : VoiceCommand
+
+    /** Yard gates by their bridge ids ([VoiceCommands.GATES]: one gate or both). */
+    data class Gate(val gateIds: List<String>, val command: GateCommand) : VoiceCommand
 }
 
 /** Colors the LED strip can be asked for by voice; [id] is used over MQTT. */
@@ -107,6 +111,20 @@ object VoiceCommands {
         AcMode.COOL to listOf("hladjenje", "hladjenju", "hladjenja", "hladi", "hladjenja", "da hladi", "hladenje"),
         AcMode.AUTO to listOf("auto", "automatski", "automatik"),
     )
+    private val GATE = listOf("kapija", "kapiju", "kapije", "kapiji", "kapijom", "kapijica", "kapijicu")
+    /**
+     * Spoken names per gate id of the TMT bridge (`kapija/<id>`). "plac" alone is enough
+     * ("otvori plac"); "dvorište" needs a gate word, since the yard also has lights.
+     */
+    val GATES: Map<String, List<String>> = mapOf(
+        "plac" to listOf("plac", "placu", "placa", "placem"),
+        "dvoriste" to listOf("dvoriste", "dvoristu", "dvorista", "dvoristem", "dvorisna", "dvorisnu", "dvorisne"),
+    )
+    private val GATE_ALL = listOf("obe", "sve", "obadve", "oba")
+    private val GATE_OPEN = listOf("otvori", "otvoriti", "otvaraj", "otvorite", "otvoris", "otvorimo", "otvara")
+    private val GATE_CLOSE = listOf("zatvori", "zatvoriti", "zatvaraj", "zatvorite", "zatvoris", "zatvorimo", "zakljucaj")
+    private val GATE_STOP = listOf("zaustavi", "stani", "stop", "zaustaviti", "stoj")
+    private val GATE_PEDESTRIAN = listOf("pesacki", "pesacka", "pesacku", "pesake", "pesaka", "pesak", "prolaz", "za pesake", "za coveka")
     private val TENS = mapOf("dvadeset" to 20, "trideset" to 30)
     private val TEENS = mapOf("sesnaest" to 16, "sedamnaest" to 17, "osamnaest" to 18, "devetnaest" to 19)
     private val NEWS = listOf("vesti", "vest", "novosti", "dnevnik")
@@ -126,7 +144,9 @@ object VoiceCommands {
         if (t.isBlank()) return null
         fun has(words: List<String>) = words.any { t.contains(" $it ") }
 
-        // The air conditioners first: "ugasi klimu" must not pause the radio.
+        // The gates first: "stani" or "zatvori" with a gate word must not touch the radio.
+        if (has(GATE) || has(GATES.getValue("plac"))) parseGate(::has)?.let { return it }
+        // The air conditioners next: "ugasi klimu" must not pause the radio.
         if (has(AC)) return parseAc(t, ::has)
         // The LED strip next: "ugasi svetlo" must not pause the radio. A light word without a verb is not a command.
         val color = StripColor.entries.firstOrNull { has(it.words) }
@@ -178,6 +198,26 @@ object VoiceCommands {
         if (power == null && mode == null && target == null) return null
         // Turning off with a temperature ("ugasi ... 22") makes no sense: only off.
         return if (power == false) VoiceCommand.Ac(units, power = false) else VoiceCommand.Ac(units, power, mode, target)
+    }
+
+    /**
+     * "otvori kapiju plac", "zatvori kapiju u dvorištu", "pešački prolaz na placu", "zaustavi kapiju
+     * plac", "otvori obe kapije": a gate (or "obe") and what to do are both required, so a misheard
+     * sentence never moves a gate. Pedestrian opening wins over "otvori" ("otvori za pešake").
+     */
+    private fun parseGate(has: (List<String>) -> Boolean): VoiceCommand? {
+        val ids = if (has(GATE_ALL) && has(GATE)) GATES.keys.toList() else GATES.filterValues { has(it) }.keys.toList()
+        if (ids.isEmpty()) return null
+        val command = when {
+            has(GATE_STOP) -> GateCommand.STOP
+            has(GATE_PEDESTRIAN) -> GateCommand.PEDESTRIAN
+            has(GATE_CLOSE) -> GateCommand.CLOSE
+            has(GATE_OPEN) -> GateCommand.OPEN
+            else -> return null
+        }
+        // Pedestrian opening is one gate at a time.
+        if (command == GateCommand.PEDESTRIAN && ids.size > 1) return null
+        return VoiceCommand.Gate(ids, command)
     }
 
     /** "22", "dvadeset dva", "devetnaest" -> 16-30, else null. */

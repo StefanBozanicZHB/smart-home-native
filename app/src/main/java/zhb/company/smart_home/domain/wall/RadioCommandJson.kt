@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import zhb.company.smart_home.domain.climate.AcMode
 import zhb.company.smart_home.domain.climate.AcUnit
+import zhb.company.smart_home.domain.gate.GateCommand
 import zhb.company.smart_home.domain.node.int
 import zhb.company.smart_home.domain.node.parseJsonObject
 import zhb.company.smart_home.domain.node.primitive
@@ -15,7 +16,8 @@ import zhb.company.smart_home.domain.node.string
 /**
  * Radio commands for the wall tablet over MQTT, in the nodes' API style: `tablet1/radio/set` with
  * `{"action":"play","station":"naxi","id":"..."}` (also `pause`, `resume`, `next`,
- * `volume` with `steps` or `level`, `news`, `light` with `on`, `color` (a [StripColor] id) or `"effect":"fade"`), answered on `tablet1/result` with
+ * `volume` with `steps` or `level`, `news`, `light` with `on`, `color` (a [StripColor] id) or `"effect":"fade"`,
+ * `ac`, `gate` with `gates` and `cmd`), answered on `tablet1/result` with
  * `{"cmd":"radio/set","id":"...","ok":true}`.
  */
 object RadioCommandJson {
@@ -58,6 +60,11 @@ object RadioCommandJson {
                 command.mode?.let { put("mode", it.id) }
                 command.target?.let { put("target", it) }
             }
+            is VoiceCommand.Gate -> {
+                put("action", "gate")
+                put("gates", JsonArray(command.gateIds.map { JsonPrimitive(it) }))
+                put("cmd", command.command.id)
+            }
         }
         put("id", id)
     }.toString()
@@ -78,6 +85,11 @@ object RadioCommandJson {
                 units.takeIf { it.isNotEmpty() }?.let {
                     VoiceCommand.Ac(it, o.primitive("power")?.content?.toBooleanStrictOrNull(), mode, o.int("target"))
                 }
+            }
+            "gate" -> {
+                val ids = (o["gates"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
+                val cmd = GateCommand.entries.firstOrNull { it.id == o.string("cmd") }
+                if (ids.isNotEmpty() && cmd != null) VoiceCommand.Gate(ids, cmd) else null
             }
             "light" -> when {
                 o.string("effect") == "fade" -> VoiceCommand.LightEffect

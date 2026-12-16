@@ -85,7 +85,8 @@
     <string name="gate_do_open">Otvori</string>
     <string name="gate_do_close">Zatvori</string>
     <string name="gate_stop">Zaustavi</string>
-    <string name="gate_pedestrian">Pešački prolaz</string>
+    <string name="gate_pedestrian">Pešački</string>
+    <string name="gate_pedestrian_open">otvorena za pešake</string>
     <string name="gate_msg_ped_closed">Pešački prolaz se otvara samo iz zatvorene kapije.</string>
     <string name="gate_done">Gotovo</string>
     <string name="gate_via_cloud">Preko TMT oblaka; potrebna je internet veza kuće.</string>
@@ -861,7 +862,8 @@
     <string name="wall_voice_unavailable">Prepoznavanje govora nije dostupno.</string>
     <string name="radio_voice_name">Radio glasom</string>
     <string name="radio_voice_description">Glasovna komanda za radio na zidnom tabletu</string>
-    <string name="radio_voice_prompt">Tablet: npr. „pusti Naxi“, „tiše“, „plavo svetlo“, „upali klimu u spavaćoj na 22“</string>
+    <string name="radio_voice_prompt">Npr. „pusti Naxi“, „plavo svetlo“, „upali klimu u spavaćoj na 22“, „otvori plac“</string>
+    <string name="gate_voice_done">Kapija: „%1$s“ ✓</string>
     <string name="radio_voice_not_understood">Nisam razumeo: „%1$s“</string>
     <string name="radio_voice_done">Tablet: „%1$s“ ✓</string>
     <string name="radio_voice_rejected">Tablet nije prihvatio komandu.</string>

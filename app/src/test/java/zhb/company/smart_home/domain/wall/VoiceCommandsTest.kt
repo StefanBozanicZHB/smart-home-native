@@ -129,4 +129,27 @@ class VoiceCommandsTest {
         // "ugasi" without "klima" stays the radio.
         assertEquals(Pause, p("ugasi"))
     }
+
+    @Test
+    fun `yard gates by name`() {
+        val open = zhb.company.smart_home.domain.gate.GateCommand.OPEN
+        val close = zhb.company.smart_home.domain.gate.GateCommand.CLOSE
+        val stop = zhb.company.smart_home.domain.gate.GateCommand.STOP
+        val ped = zhb.company.smart_home.domain.gate.GateCommand.PEDESTRIAN
+        assertEquals(VoiceCommand.Gate(listOf("plac"), open), p("Otvori kapiju plac"))
+        assertEquals(VoiceCommand.Gate(listOf("plac"), open), p("otvori plac"))
+        assertEquals(VoiceCommand.Gate(listOf("dvoriste"), close), p("zatvori kapiju u dvorištu"))
+        assertEquals(VoiceCommand.Gate(listOf("dvoriste"), close), p("затвори капију у дворишту"))
+        assertEquals(VoiceCommand.Gate(listOf("plac"), stop), p("zaustavi kapiju na placu"))
+        assertEquals(VoiceCommand.Gate(listOf("plac"), ped), p("otvori plac za pešake"))
+        assertEquals(VoiceCommand.Gate(listOf("dvoriste"), ped), p("pešački prolaz dvorišna kapija"))
+        assertEquals(VoiceCommand.Gate(listOf("plac", "dvoriste"), close), p("zatvori obe kapije"))
+        // A gate and what to do are both required.
+        assertNull(p("otvori kapiju"))
+        assertNull(p("kapija plac"))
+        assertNull(p("pešački obe kapije"))
+        // "dvorište" without a gate word stays the light; "stani" without a gate stays the radio.
+        assertEquals(VoiceCommand.Light(on = true), p("upali svetlo u dvorištu"))
+        assertEquals(Pause, p("stani"))
+    }
 }

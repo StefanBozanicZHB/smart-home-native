@@ -8,9 +8,12 @@ import zhb.company.smart_home.domain.node.long
 import zhb.company.smart_home.domain.node.parseJsonObject
 import zhb.company.smart_home.domain.node.string
 
-/** Where a gate is. [OPENING]/[CLOSING] while the motor runs; [PARTIAL] stopped in between. */
+/**
+ * Where a gate is. [OPENING]/[CLOSING] while the motor runs; [PARTIAL] stopped in between;
+ * [PEDESTRIAN] opened for walking through (the controller then reports position 0).
+ */
 enum class GatePhase(val id: String) {
-    OPENING("opening"), CLOSING("closing"), OPEN("open"), CLOSED("closed"), PARTIAL("partial"), UNKNOWN("unknown");
+    OPENING("opening"), CLOSING("closing"), OPEN("open"), CLOSED("closed"), PARTIAL("partial"), PEDESTRIAN("pedestrian"), UNKNOWN("unknown");
 
     val moving: Boolean get() = this == OPENING || this == CLOSING
 

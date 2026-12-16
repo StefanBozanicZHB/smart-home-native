@@ -25,12 +25,13 @@ import zhb.company.smart_home.data.node.CommandOutcome
 import zhb.company.smart_home.data.repository.AuthRepository
 import zhb.company.smart_home.data.wall.RadioRemote
 import zhb.company.smart_home.di.APP_SCOPE
+import zhb.company.smart_home.domain.wall.VoiceCommand
 import zhb.company.smart_home.domain.wall.VoiceCommands
 
 /**
  * Voice command for the wall tablet's radio, from the phone: opens the system speech prompt
  * (Google's listening window, Serbian), turns the sentence into a radio command and sends it to the
- * tablet ([RadioRemote]). Started by the Quick Settings tile and the home screen widget. The
+ * tablet ([RadioRemote]); gate commands go straight to the gates' bridge instead. Started by the Quick Settings tile and the home screen widget. The
  * activity itself shows nothing and closes at once; the outcome is a short message.
  */
 class RadioVoiceActivity : ComponentActivity() {
@@ -49,8 +50,13 @@ class RadioVoiceActivity : ComponentActivity() {
         }
         scope.launch {
             val outcome = withTimeoutOrNull(BUDGET_MS) { remote.send(command) } ?: CommandOutcome.Timeout
+            val gate = command is VoiceCommand.Gate
             val message = when {
                 outcome is CommandOutcome.NotConnected && !auth.hasSavedSession() -> app.getString(R.string.door_widget_signed_out)
+                // Gates go straight to the TMT bridge, without the tablet.
+                gate && outcome is CommandOutcome.Accepted -> app.getString(R.string.gate_voice_done, heard.first())
+                gate && outcome is CommandOutcome.Rejected -> app.getString(R.string.gate_msg_rejected)
+                gate && outcome is CommandOutcome.Timeout -> app.getString(R.string.gate_msg_no_ack)
                 outcome is CommandOutcome.Accepted -> app.getString(R.string.radio_voice_done, heard.first())
                 outcome is CommandOutcome.Rejected -> app.getString(R.string.radio_voice_rejected)
                 outcome is CommandOutcome.Timeout -> app.getString(R.string.radio_voice_no_answer)
@@ -85,7 +91,8 @@ class RadioVoiceActivity : ComponentActivity() {
 
     companion object {
         private const val LANGUAGE = "sr-RS"
-        private const val BUDGET_MS = 12_000L
+        /** A gate answers once its controller acknowledged, up to about 12 s. */
+        private const val BUDGET_MS = 20_000L
 
         fun intent(context: Context): Intent =
             Intent(context, RadioVoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

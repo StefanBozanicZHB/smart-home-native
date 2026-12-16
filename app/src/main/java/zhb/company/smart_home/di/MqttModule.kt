@@ -97,13 +97,13 @@ val mqttModule = module {
     single(createdAtStart = true) { WeatherAlerts(weather = get(), node1 = get(), alerts = get(), scope = get(named(APP_SCOPE))) }
     single { NewsReader(androidContext(), httpClient = get(), radio = get(), scope = get(named(APP_SCOPE))) }
     single { LedStrip(androidContext()) }
-    single { WallActions(radio = get(), news = get(), led = get(), ac = get(), scope = get(named(APP_SCOPE))) }
+    single { WallActions(radio = get(), news = get(), led = get(), ac = get(), gates = get(), scope = get(named(APP_SCOPE))) }
     single { VoiceControl(androidContext(), radio = get(), actions = get()) }
     // Radio commands over MQTT: the tablet answers them (wall mode only), phones send them.
     single(createdAtStart = true) { RadioCommandServer(mqtt = get(), actions = get(), wallMode = get(), scope = get(named(APP_SCOPE))) }
     single {
         RadioRemote(
-            mqtt = get(), auth = get(), brokers = get(),
+            mqtt = get(), gates = get(), auth = get(), brokers = get(),
             configSource = get<FirebaseRtdbApi>(), connector = get(),
         )
     }

@@ -7,13 +7,13 @@ import org.koin.dsl.module
 import zhb.company.smart_home.ui.ThemeStateHolder
 import zhb.company.smart_home.ui.auth.AuthViewModel
 import zhb.company.smart_home.ui.garden.GardenViewModel
+import zhb.company.smart_home.ui.gate.GatesViewModel
 import zhb.company.smart_home.ui.garden.IrrigationPlanViewModel
 import zhb.company.smart_home.ui.garden.LightSchedulesViewModel
 import zhb.company.smart_home.ui.heating.HeatingViewModel
 import zhb.company.smart_home.ui.heating.PipeCalibrationViewModel
 import zhb.company.smart_home.ui.heating.PipeSensorsViewModel
 import zhb.company.smart_home.ui.history.HistoryViewModel
-import zhb.company.smart_home.ui.home.GatesViewModel
 import zhb.company.smart_home.ui.home.HomeViewModel
 import zhb.company.smart_home.ui.house.HouseViewModel
 import zhb.company.smart_home.ui.mqttconnect.MqttConnectViewModel

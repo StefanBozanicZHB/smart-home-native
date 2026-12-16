@@ -11,9 +11,6 @@ enum class HomeSection {
     ROOM_TEMPS,
     DEVICES,
 
-    /** Yard gates (TMT bridge); empty until the bridge reports a gate. */
-    GATES,
-
     /** One line "Grejanje · isključeno" while the main switch is off. */
     HEATING_ROW,
 
@@ -45,7 +42,6 @@ object HomeLayout {
             if (outdoorSeason) add(HomeSection.GARDEN_HERO)
             add(HomeSection.ROOM_TEMPS)
             add(HomeSection.DEVICES)
-            add(HomeSection.GATES)
             if (!s.heatingMainSwitch) add(HomeSection.HEATING_ROW)
             if (!outdoorSeason) add(HomeSection.SPRINKLERS_ROW)
             add(HomeSection.GOODNIGHT)
