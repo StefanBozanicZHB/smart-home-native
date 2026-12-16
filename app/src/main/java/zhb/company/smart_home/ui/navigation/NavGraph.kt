@@ -50,6 +50,7 @@ import zhb.company.smart_home.ui.notifications.NotificationsScreen
 import zhb.company.smart_home.ui.reports.ReportDetailScreen
 import zhb.company.smart_home.ui.reports.ReportsScreen
 import zhb.company.smart_home.ui.solar.SolarScreen
+import zhb.company.smart_home.ui.system.VoiceCommandsScreen
 import zhb.company.smart_home.ui.system.NodeDetailScreen
 import zhb.company.smart_home.ui.system.SystemScreen
 import androidx.compose.foundation.layout.Column
@@ -267,8 +268,12 @@ fun SmartHomeNavGraph(
                     SystemScreen(
                         onBack = { navController.navigateUp() },
                         onOpenNode = { navController.navigate(Destination.NodeDetail.of(it)) },
+                        onOpenVoice = { navController.navigate(Destination.VoiceCommands.route) },
                         onSignedOut = { navController.navigateReplacing(Destination.Auth.route) },
                     )
+                }
+                composable(Destination.VoiceCommands.route) {
+                    VoiceCommandsScreen(onBack = { navController.navigateUp() })
                 }
                 composable(Destination.NodeDetail.route) { entry ->
                     NodeDetailScreen(nodeId = entry.arguments?.getString(Destination.NodeDetail.ARG).orEmpty(), onBack = { navController.navigateUp() })

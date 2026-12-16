@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,6 +53,7 @@ import zhb.company.smart_home.ui.history.loggerStatusText
 fun SystemScreen(
     onOpenNode: (String) -> Unit,
     onBack: () -> Unit,
+    onOpenVoice: () -> Unit = {},
     onSignedOut: () -> Unit = {},
     viewModel: ConnectionsViewModel = koinViewModel(),
     repository: SmartHomeRepository = koinInject(),
@@ -68,6 +70,7 @@ fun SystemScreen(
         connected = connection is MqttConnectionState.Connected,
         onOpenSettings = { showSettings = true },
         onOpenNode = onOpenNode,
+        onOpenVoice = onOpenVoice,
         onBack = onBack,
         history = history,
     )
@@ -80,6 +83,7 @@ private fun SystemContent(
     connected: Boolean,
     onOpenSettings: () -> Unit,
     onOpenNode: (String) -> Unit = {},
+    onOpenVoice: () -> Unit = {},
     onBack: () -> Unit = {},
     history: HistoryState = HistoryState(),
 ) {
@@ -100,6 +104,7 @@ private fun SystemContent(
             }
         }
         animatedItem("system-2") { CompactRow(Icons.Outlined.Settings, stringResource(R.string.system_settings), onClick = onOpenSettings) }
+        animatedItem("system-voice") { CompactRow(Icons.Outlined.Mic, stringResource(R.string.system_voice), onClick = onOpenVoice) }
         animatedItem("system-3") {
             DashboardCard {
                 CardHeader(Icons.Outlined.Dns, stringResource(if (connected) R.string.system_broker_connected else R.string.system_broker_disconnected)) {
