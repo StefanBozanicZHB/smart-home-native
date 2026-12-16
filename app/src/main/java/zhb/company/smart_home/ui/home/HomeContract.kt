@@ -3,6 +3,7 @@ package zhb.company.smart_home.ui.home
 import zhb.company.smart_home.domain.heating.HeatPumpStatus
 import zhb.company.smart_home.domain.model.Reading
 import zhb.company.smart_home.ui.format.NO_VALUE
+import zhb.company.smart_home.domain.solar.SolarPhase
 
 /** Something wrong right now; shown at the top of the home screen until it is resolved. */
 sealed interface HomeAlert {
@@ -32,6 +33,17 @@ data class HeatingSummary(
     val zones: List<ZoneSummary> = emptyList(),
 )
 
+/** The solar plant in brief; the details are on its own tab. */
+data class SolarSummary(
+    /** null until the first reading arrives. */
+    val phase: SolarPhase? = null,
+    val pvPower: Double? = null,
+    val todayKwh: Double? = null,
+    /** Positive while the house feeds the grid, negative while it takes from it. */
+    val gridPower: Double? = null,
+    val alarm: Boolean = false,
+)
+
 data class HomeState(
     val connected: Boolean = false,
     val alerts: List<HomeAlert> = emptyList(),
@@ -39,13 +51,13 @@ data class HomeState(
         HomeSignals(false, false, false),
     ),
     val heating: HeatingSummary = HeatingSummary(),
+    val solar: SolarSummary = SolarSummary(),
 
     val outdoorTemp: String = NO_VALUE,
     val groundTemp: String = NO_VALUE,
     val groundHumidity: String = NO_VALUE,
     val upperTemp: String = NO_VALUE,
     val upperHumidity: String = NO_VALUE,
-    val poolTemp: String = NO_VALUE,
     /** Readings that stopped updating, with the time of their last update. */
     val staleSince: Map<Reading, Long> = emptyMap(),
 
@@ -55,18 +67,6 @@ data class HomeState(
     /** Sprinkler zone running now (1-6), null if none. */
     val sprinklerRunningZone: Int? = null,
 
-    val ledStripOn: Boolean = false,
-    val fountainOn: Boolean = false,
-    val poolPumpOn: Boolean = false,
-    /** Null while Node 6 does not report a heating relay (firmware before `node6-2.0.1`). */
-    val poolHeatingOn: Boolean? = null,
-    /** Tiles whose command answer is late (over a second); they say "čeka čvor…". */
-    val slowTiles: Set<HomeTile> = emptySet(),
-
-    /** Online state of the nodes behind the home tiles; an offline node's tile is disabled. */
-    val yardNodeOnline: Boolean = false,
-    val fountainNodeOnline: Boolean = false,
-    val poolNodeOnline: Boolean = false,
     val doorNodeOnline: Boolean = false,
     val frontDoor: FrontDoorUi = FrontDoorUi(),
 
@@ -75,17 +75,10 @@ data class HomeState(
     val showUnlockConfirm: Boolean = false,
 )
 
-/** Switch tiles on the home screen. */
-enum class HomeTile { LED_STRIP, FOUNTAIN, POOL_PUMP, POOL_HEATING }
-
 sealed interface HomeIntent {
     data object RequestUnlockFrontDoor : HomeIntent
     data object ConfirmUnlockFrontDoor : HomeIntent
     data object DismissUnlockFrontDoor : HomeIntent
-    data class ToggleLedStrip(val on: Boolean) : HomeIntent
-    data class ToggleFountain(val on: Boolean) : HomeIntent
-    data class TogglePoolPump(val on: Boolean) : HomeIntent
-    data class TogglePoolHeating(val on: Boolean) : HomeIntent
     data object TurnHeatingOn : HomeIntent
     data object ShowDevicesOnDialog : HomeIntent
     data object DismissDevicesOnDialog : HomeIntent

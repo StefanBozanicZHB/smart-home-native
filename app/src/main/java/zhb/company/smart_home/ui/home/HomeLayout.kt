@@ -9,13 +9,21 @@ enum class HomeSection {
     GARDEN_HERO,
 
     ROOM_TEMPS,
-    DEVICES,
+
+    /** Solar plant: power now, today's production, exchange with the grid. */
+    SOLAR,
+
+    /** One line for the lock: it belongs to no other tab. */
+    FRONT_DOOR,
 
     /** One line "Grejanje · isključeno" while the main switch is off. */
     HEATING_ROW,
 
     /** One line for the sprinklers while nothing outdoor is active. */
     SPRINKLERS_ROW,
+
+    /** One line naming the yard devices that are on; only while there are any. */
+    DEVICES_ON_ROW,
     GOODNIGHT,
 }
 
@@ -24,6 +32,7 @@ data class HomeSignals(
     val heatingMainSwitch: Boolean,
     val sprinklerAuto: Boolean,
     val sprinklerRunning: Boolean,
+    val devicesOn: Boolean = false,
 )
 
 /**
@@ -31,8 +40,7 @@ data class HomeSignals(
  * - heating main switch on → large heating card, otherwise a single line;
  * - sprinklers on auto or running → large yard card (summer), otherwise a line;
  * - both active (spring/autumn) → both large, heating first.
- * Switches on the home screen itself (lights, fountain, pool) do not change the layout, so a tap
- * never moves the tile under the finger. Alerts are not part of this list: they always come first.
+ * Lights, fountain and pool are switched on the yard tab, not here. Alerts are not part of this list: they always come first.
  */
 object HomeLayout {
     fun sections(s: HomeSignals): List<HomeSection> {
@@ -41,9 +49,12 @@ object HomeLayout {
             if (s.heatingMainSwitch) add(HomeSection.HEATING_HERO)
             if (outdoorSeason) add(HomeSection.GARDEN_HERO)
             add(HomeSection.ROOM_TEMPS)
-            add(HomeSection.DEVICES)
+            add(HomeSection.SOLAR)
+            add(HomeSection.FRONT_DOOR)
             if (!s.heatingMainSwitch) add(HomeSection.HEATING_ROW)
             if (!outdoorSeason) add(HomeSection.SPRINKLERS_ROW)
+            // Last but one, so that coming and going it does not move the rows above.
+            if (s.devicesOn) add(HomeSection.DEVICES_ON_ROW)
             add(HomeSection.GOODNIGHT)
         }
     }

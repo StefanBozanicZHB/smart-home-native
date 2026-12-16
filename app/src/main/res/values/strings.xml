@@ -38,8 +38,6 @@
     <string name="home_devices_on">Uređaji upaljeni</string>
     <string name="home_front_door">Ulazna vrata</string>
     <string name="home_heating">Grejanje</string>
-    <string name="home_led_strip">LED traka</string>
-    <string name="home_fountain">Fontana</string>
     <string name="home_pool_pump">Pumpa bazena</string>
     <string name="home_pool_heating">Grejanje bazena</string>
     <string name="home_alert_not_connected">Nema veze sa serverom</string>
@@ -67,10 +65,12 @@
     <string name="home_sprinklers_auto">Prskalice auto</string>
     <string name="home_sprinklers_manual">Prskalice ručno</string>
     <string name="home_sprinklers_running">Radi zona %1$d</string>
+    <string name="home_on_now">Uključeno: %1$s</string>
+    <string name="home_solar_now">Proizvodi</string>
+    <string name="home_solar_export">Šalje u mrežu</string>
+    <string name="home_solar_import">Uzima iz mreže</string>
     <string name="home_sprinklers_off_row">Prskalice · isključene</string>
     <string name="home_sprinklers_manual_value">ručno</string>
-    <string name="home_on_count">Uključeno (%1$d)</string>
-    <string name="home_devices">Uređaji</string>
     <string name="gate_section">Kapije</string>
     <string name="gate_closed">zatvorena</string>
     <string name="gate_open">otvorena</string>
@@ -93,9 +93,7 @@
     <string name="gate_msg_no_ack">Kapija nije potvrdila komandu. Proveri stanje pre ponovnog slanja.</string>
     <string name="gate_msg_offline">Kapija nije na vezi sa TMT oblakom.</string>
     <string name="gate_msg_rejected">Kapija je odbila komandu.</string>
-    <string name="home_all_devices">Svi uređaji</string>
     <string name="home_node_offline_tile">čvor oflajn</string>
-    <string name="home_unlock">otključaj</string>
     <string name="home_unlock_title">Otključati ulazna vrata?</string>
     <string name="home_unlock_text">Brava se otključava odmah.</string>
     <string name="home_unlock_confirm">Otključaj</string>

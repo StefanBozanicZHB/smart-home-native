@@ -206,6 +206,7 @@ fun SmartHomeNavGraph(
                     onOpenHeating = { tab(Destination.Heating) },
                     onOpenGarden = { tab(Destination.Garden) },
                     onOpenHouse = { tab(Destination.House) },
+                    onOpenSolar = { tab(Destination.Solar) },
                     onOpenNotifications = { navController.navigate(Destination.Notifications.route) },
                 )
             }

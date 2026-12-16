@@ -144,7 +144,7 @@ private fun SolarContent(ui: SolarUiState, history: HistoryState = HistoryState(
 }
 
 @Composable
-private fun PhaseChip(phase: SolarPhase) {
+internal fun PhaseChip(phase: SolarPhase) {
     val (text, tone) = when (phase) {
         SolarPhase.PRODUCING -> R.string.solar_phase_producing to Tone.ACTIVE
         SolarPhase.LIMITED -> R.string.solar_phase_limited to Tone.WARNING
@@ -396,7 +396,7 @@ private fun statusLabel(s: SolarState): String = when (s.status) {
 }
 
 /** Readings this close to zero count as no exchange with the grid. */
-private const val GRID_IDLE_W = 20.0
+internal const val GRID_IDLE_W = 20.0
 
 /** "457 W", "6.39 kW". */
 internal fun power(w: Double?): String = when {

@@ -36,8 +36,9 @@ import zhb.company.smart_home.domain.heating.formatTenths
 import zhb.company.smart_home.domain.model.SmartHomeState
 import zhb.company.smart_home.ui.format.Readings
 import zhb.company.smart_home.ui.system.NodeLabels
-import zhb.company.smart_home.ui.command.awaitNodeState
-import zhb.company.smart_home.ui.command.withSlowHint
+import zhb.company.smart_home.data.solar.SolarRepository
+import zhb.company.smart_home.domain.solar.SolarPhase
+import zhb.company.smart_home.domain.solar.SolarState
 
 class HomeViewModel(
     private val repository: SmartHomeRepository,
@@ -47,14 +48,12 @@ class HomeViewModel(
     private val node2: Node2Repository,
     private val node3: Node3Repository,
     private val node6: Node6Repository,
+    private val solar: SolarRepository,
 ) : ViewModel() {
 
     private data class UiExtras(
         val showDevicesOnDialog: Boolean = false,
         val showUnlockConfirm: Boolean = false,
-        /** Requested position per tile while its command waits for the answer. */
-        val pending: Map<HomeTile, Boolean> = emptyMap(),
-        val slow: Set<HomeTile> = emptySet(),
     )
 
     private val extras = MutableStateFlow(UiExtras())
@@ -71,6 +70,7 @@ class HomeViewModel(
         node3.snapshot,
         node6.state,
         extras,
+        combine(solar.state, solar.bridgeOnline, ::solarSummary),
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         mapState(
@@ -82,6 +82,7 @@ class HomeViewModel(
             values[5] as Node3Snapshot,
             values[6] as Node6State?,
             values[7] as UiExtras,
+            values[8] as SolarSummary,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeState())
 
@@ -94,12 +95,14 @@ class HomeViewModel(
         door: Node3Snapshot,
         pool: Node6State?,
         ui: UiExtras,
+        solar: SolarSummary,
     ): HomeState {
         val connected = connection is MqttConnectionState.Connected
         val heatingSummary = heatingSummary(home, connected, heating)
         val yardState = yard.state
         val sprinklerAuto = yard.config?.auto ?: yardState?.auto ?: false
         val sprinklerRunning = yardState?.run != null
+        val devicesOn = Node1Devices.onLabels(yardState) + Node2Devices.onLabels(lights) + Node6Json.onLabels(pool)
         return HomeState(
             connected = connected,
             alerts = alerts(home, connection, heating),
@@ -108,27 +111,20 @@ class HomeViewModel(
                     heatingMainSwitch = heatingSummary.mainSwitch,
                     sprinklerAuto = sprinklerAuto,
                     sprinklerRunning = sprinklerRunning,
+                    devicesOn = devicesOn.isNotEmpty(),
                 ),
             ),
             heating = heatingSummary,
+            solar = solar,
             outdoorTemp = Readings.temperature(home.temperatureOutdoor),
             groundTemp = Readings.temperature(home.temperatureLivingRoomDown),
             groundHumidity = Readings.percent(home.humidityLivingRoomDown),
             upperTemp = Readings.temperature(home.temperatureLivingRoomUp),
             upperHumidity = Readings.percent(home.humidityLivingRoomUp),
-            poolTemp = Readings.temperature(home.temperaturePool),
             staleSince = home.staleReadings.associateWith { home.readingAt.getValue(it) },
             sprinklerAuto = sprinklerAuto,
             sprinklerStartTime = yardState?.next?.time ?: "--:--",
             sprinklerRunningZone = yardState?.run?.zone,
-            ledStripOn = ui.pending[HomeTile.LED_STRIP] ?: lights?.neon ?: false,
-            fountainOn = ui.pending[HomeTile.FOUNTAIN] ?: yardState?.fountain?.pump ?: false,
-            poolPumpOn = ui.pending[HomeTile.POOL_PUMP] ?: pool?.pump ?: false,
-            poolHeatingOn = pool?.heating?.let { ui.pending[HomeTile.POOL_HEATING] ?: it },
-            slowTiles = ui.slow,
-            yardNodeOnline = home.isNodeOnline(2),
-            fountainNodeOnline = home.isNodeOnline(1),
-            poolNodeOnline = home.isNodeOnline(6),
             doorNodeOnline = home.isNodeOnline(3),
             frontDoor = FrontDoorUi(
                 open = door.state?.lockOpen ?: false,
@@ -136,9 +132,22 @@ class HomeViewModel(
                 lastAccess = door.lastAccess,
                 lastAccessSecondsAgo = door.lastAccess?.secondsBefore(door.state),
             ),
-            devicesOnList = Node1Devices.onLabels(yardState) + Node2Devices.onLabels(lights) + Node6Json.onLabels(pool),
+            devicesOnList = devicesOn,
             showDevicesOnDialog = ui.showDevicesOnDialog,
             showUnlockConfirm = ui.showUnlockConfirm,
+        )
+    }
+
+    /** With the bridge down the last reading is old, so no power is shown as current. */
+    private fun solarSummary(s: SolarState?, bridgeOnline: Boolean?): SolarSummary = when {
+        bridgeOnline == false -> SolarSummary(phase = SolarPhase.OFFLINE)
+        s == null -> SolarSummary()
+        else -> SolarSummary(
+            phase = s.phase,
+            pvPower = s.pvPower,
+            todayKwh = s.today?.pv ?: s.yieldToday,
+            gridPower = s.gridPower,
+            alarm = !s.alarms.isNullOrEmpty(),
         )
     }
 
@@ -197,10 +206,6 @@ class HomeViewModel(
                     _effects.send(HomeEffect.ShowToast(message))
                 }
             }
-            is HomeIntent.ToggleLedStrip -> switch(HomeTile.LED_STRIP, intent.on) { node2.setNeon(intent.on) }
-            is HomeIntent.ToggleFountain -> switch(HomeTile.FOUNTAIN, intent.on) { node1.setPump(intent.on) }
-            is HomeIntent.TogglePoolPump -> switch(HomeTile.POOL_PUMP, intent.on) { node6.setPump(intent.on) }
-            is HomeIntent.TogglePoolHeating -> switch(HomeTile.POOL_HEATING, intent.on) { node6.setHeating(intent.on) }
             HomeIntent.TurnHeatingOn -> viewModelScope.launch {
                 val message = when (node5.setMainSwitch(true)) {
                     is CommandOutcome.Accepted -> R.string.home_heating_turned_on
@@ -223,32 +228,5 @@ class HomeViewModel(
                 )
             }
         }
-    }
-
-    /**
-     * The tile shows [on] at once; only that tile waits for the answer (a second tap meanwhile is
-     * ignored). On failure it returns to the real state with a message.
-     */
-    private fun switch(tile: HomeTile, on: Boolean, send: suspend () -> CommandOutcome) {
-        if (tile in extras.value.pending) return
-        extras.update { it.copy(pending = it.pending + (tile to on)) }
-        viewModelScope.launch {
-            val outcome = withSlowHint({ extras.update { it.copy(slow = it.slow + tile) } }) {
-                send().also { if (it is CommandOutcome.Accepted) awaitNodeState(actualStates()) { a -> actual(tile, a) == on } }
-            }
-            extras.update { it.copy(pending = it.pending - tile, slow = it.slow - tile) }
-            if (outcome !is CommandOutcome.Accepted) _effects.send(HomeEffect.ShowToast(R.string.garden_msg_failed))
-        }
-    }
-
-    private data class Actual(val yard: Node1Snapshot, val lights: Node2State?, val pool: Node6State?)
-
-    private fun actualStates() = combine(node1.snapshot, node2.state, node6.state, ::Actual)
-
-    private fun actual(tile: HomeTile, a: Actual): Boolean? = when (tile) {
-        HomeTile.LED_STRIP -> a.lights?.neon
-        HomeTile.FOUNTAIN -> a.yard.state?.fountain?.pump
-        HomeTile.POOL_PUMP -> a.pool?.pump
-        HomeTile.POOL_HEATING -> a.pool?.heating
     }
 }

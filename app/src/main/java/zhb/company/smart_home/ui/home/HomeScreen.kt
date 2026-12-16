@@ -14,12 +14,9 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DoorFront
 import androidx.compose.material.icons.outlined.Grass
-import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Pool
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.outlined.Water
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -38,7 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.delay
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -58,15 +54,12 @@ import zhb.company.smart_home.domain.model.Reading
 import zhb.company.smart_home.ui.components.staleValueColor
 import zhb.company.smart_home.ui.format.staleText
 import androidx.compose.ui.graphics.Color
-import zhb.company.smart_home.ui.components.ActionTile
 import zhb.company.smart_home.ui.components.AlertBanner
 import zhb.company.smart_home.ui.components.BigValue
 import zhb.company.smart_home.ui.components.CardHeader
 import zhb.company.smart_home.ui.components.CompactRow
 import zhb.company.smart_home.ui.components.DashboardCard
-import zhb.company.smart_home.ui.components.DeviceTile
 import zhb.company.smart_home.ui.components.ScreenHeader
-import zhb.company.smart_home.ui.components.SectionLabel
 import zhb.company.smart_home.ui.components.StatTile
 import zhb.company.smart_home.ui.components.StatusChip
 import zhb.company.smart_home.ui.components.TileGrid
@@ -80,12 +73,25 @@ import zhb.company.smart_home.ui.history.HistoryState
 import zhb.company.smart_home.ui.history.HistoryViewModel
 import zhb.company.smart_home.ui.history.RoomTrend
 import zhb.company.smart_home.ui.theme.AppTheme
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.ui.text.font.FontWeight
+import kotlin.math.abs
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import zhb.company.smart_home.domain.solar.SolarPhase
+import zhb.company.smart_home.ui.components.AnimatedText
+import zhb.company.smart_home.ui.solar.GRID_IDLE_W
+import zhb.company.smart_home.ui.solar.PhaseChip
+import zhb.company.smart_home.ui.solar.energy
+import zhb.company.smart_home.ui.solar.power
 
 @Composable
 fun HomeScreen(
     onOpenHeating: () -> Unit,
     onOpenGarden: () -> Unit,
     onOpenHouse: () -> Unit,
+    onOpenSolar: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel(),
     inbox: NotificationInbox = koinInject(),
@@ -113,7 +119,7 @@ fun HomeScreen(
         }
     }
 
-    HomeContent(state, viewModel::onIntent, onOpenHeating, onOpenGarden, onOpenHouse, now, history = history, toLabel = toLabel, onOpenNotifications = onOpenNotifications)
+    HomeContent(state, viewModel::onIntent, onOpenHeating, onOpenGarden, onOpenHouse, now, history = history, toLabel = toLabel, onOpenNotifications = onOpenNotifications, onOpenSolar = onOpenSolar)
 
     if (state.showDevicesOnDialog) DevicesOnDialog(state.devicesOnList) { viewModel.onIntent(HomeIntent.DismissDevicesOnDialog) }
     if (state.showUnlockConfirm) UnlockDialog(state.frontDoor, viewModel::onIntent)
@@ -130,6 +136,7 @@ private fun HomeContent(
     history: HistoryState = HistoryState(),
     toLabel: Int = 0,
     onOpenNotifications: () -> Unit = {},
+    onOpenSolar: () -> Unit = {},
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -145,7 +152,8 @@ private fun HomeContent(
                     HomeSection.HEATING_HERO -> HeatingHeroCard(state.heating, onOpenHeating, history)
                     HomeSection.GARDEN_HERO -> GardenHeroCard(state, onOpenGarden)
                     HomeSection.ROOM_TEMPS -> RoomTemps(state, showOutdoor = HomeSection.GARDEN_HERO !in state.sections)
-                    HomeSection.DEVICES -> Devices(state, onIntent)
+                    HomeSection.SOLAR -> SolarCard(state.solar, onOpenSolar)
+                    HomeSection.FRONT_DOOR -> FrontDoorRow(state, onIntent)
                     HomeSection.HEATING_ROW -> CompactRow(
                         icon = Icons.Outlined.LocalFireDepartment,
                         text = stringResource(R.string.home_heating_off_row),
@@ -156,6 +164,11 @@ private fun HomeContent(
                     HomeSection.SPRINKLERS_ROW -> CompactRow(
                         icon = Icons.Outlined.WaterDrop,
                         text = stringResource(R.string.home_sprinklers_off_row),
+                        onClick = onOpenGarden,
+                    )
+                    HomeSection.DEVICES_ON_ROW -> CompactRow(
+                        icon = Icons.Outlined.PowerSettingsNew,
+                        text = stringResource(R.string.home_on_now, devicesOnText(state.devicesOnList)),
                         onClick = onOpenGarden,
                     )
                     HomeSection.GOODNIGHT -> CompactRow(
@@ -342,71 +355,71 @@ private fun RoomTemps(state: HomeState, showOutdoor: Boolean) {
     TileGrid(columns = adaptiveColumns(tiles.size), tiles = tiles)
 }
 
+/** "LED traka, pumpa bazena": every device here is in the yard, so the place is left out. */
+private fun devicesOnText(devices: List<String>): String = devices
+    .map { it.removeSuffix(" (dvorište)") }
+    .mapIndexed { i, name -> if (i == 0 || name.startsWith("LED")) name else name.replaceFirstChar(Char::lowercase) }
+    .joinToString(", ")
+
+/** What the panels make now and made today, and whether the house takes from the grid or feeds it. */
 @Composable
-private fun Devices(state: HomeState, onIntent: (HomeIntent) -> Unit) {
-    val offline = stringResource(R.string.home_node_offline_tile)
-    val yard = stringResource(R.string.home_tab_garden)
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val onCount = state.devicesOnList.size
-        SectionLabel(if (onCount > 0) stringResource(R.string.home_on_count, onCount) else stringResource(R.string.home_devices)) {
-            if (onCount > 0) {
-                TextButton(onClick = { onIntent(HomeIntent.ShowDevicesOnDialog) }) { Text(stringResource(R.string.home_all_devices)) }
-            }
+private fun SolarCard(solar: SolarSummary, onOpen: () -> Unit) {
+    DashboardCard(onClick = onOpen) {
+        CardHeader(Icons.Outlined.WbSunny, stringResource(R.string.solar_title)) {
+            if (solar.alarm) StatusChip(stringResource(R.string.solar_alarms), Tone.DANGER) else solar.phase?.let { PhaseChip(it) }
+        }
+        val grid = solar.gridPower
+        val gridLabel = when {
+            grid == null -> R.string.solar_grid
+            grid > GRID_IDLE_W -> R.string.home_solar_export
+            grid < -GRID_IDLE_W -> R.string.home_solar_import
+            else -> R.string.solar_grid_idle
         }
         TileGrid(
-            columns = adaptiveColumns(2),
-            tiles = listOfNotNull(
-                { m ->
-                    DeviceTile(
-                        Icons.Outlined.Lightbulb, stringResource(R.string.home_led_strip), state.ledStripOn,
-                        { onIntent(HomeIntent.ToggleLedStrip(it)) }, m,
-                        detail = waitingOr(HomeTile.LED_STRIP in state.slowTiles, yard), enabled = state.yardNodeOnline, disabledReason = offline,
-                    )
-                },
-                { m ->
-                    DeviceTile(
-                        Icons.Outlined.Water, stringResource(R.string.home_fountain), state.fountainOn,
-                        { onIntent(HomeIntent.ToggleFountain(it)) }, m,
-                        detail = waitingOr(HomeTile.FOUNTAIN in state.slowTiles, yard), enabled = state.fountainNodeOnline, disabledReason = offline,
-                    )
-                },
-                { m ->
-                    DeviceTile(
-                        Icons.Outlined.Pool, stringResource(R.string.home_pool_pump), state.poolPumpOn,
-                        { onIntent(HomeIntent.TogglePoolPump(it)) }, m,
-                        detail = waitingOr(HomeTile.POOL_PUMP in state.slowTiles, "${state.poolTemp}°"), enabled = state.poolNodeOnline, disabledReason = offline,
-                    )
-                },
-                state.poolHeatingOn?.let { heatingOn ->
-                    { m: Modifier ->
-                        DeviceTile(
-                            Icons.Outlined.LocalFireDepartment, stringResource(R.string.home_pool_heating), heatingOn,
-                            { onIntent(HomeIntent.TogglePoolHeating(it)) }, m,
-                            detail = waitingOr(HomeTile.POOL_HEATING in state.slowTiles, "${state.poolTemp}°"), enabled = state.poolNodeOnline, disabledReason = offline,
-                        )
-                    }
-                },
-                { m ->
-                    ActionTile(
-                        Icons.Outlined.DoorFront, stringResource(R.string.home_front_door),
-                        onClick = { if (state.doorNodeOnline) onIntent(HomeIntent.RequestUnlockFrontDoor) },
-                        modifier = m,
-                        detail = when {
-                            !state.doorNodeOnline -> offline
-                            state.frontDoor.open -> stringResource(R.string.home_door_open)
-                            !state.frontDoor.readerOk -> stringResource(R.string.home_door_reader_down)
-                            else -> stringResource(R.string.home_unlock)
-                        },
-                    )
-                },
+            columns = adaptiveColumns(3),
+            tiles = listOf(
+                { m -> SolarValue(stringResource(R.string.home_solar_now), power(solar.pvPower), m) },
+                { m -> SolarValue(stringResource(R.string.solar_today), energy(solar.todayKwh), m) },
+                { m -> SolarValue(stringResource(gridLabel), power(grid?.let(::abs)), m) },
             ),
         )
     }
 }
 
-/** "čeka čvor…" while the tile's command answer is late, else [detail]. */
 @Composable
-private fun waitingOr(slow: Boolean, detail: String): String = if (slow) stringResource(R.string.garden_waiting) else detail
+private fun SolarValue(label: String, value: String, modifier: Modifier) {
+    Column(modifier = modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        // A small unit, so that three values fit side by side on a narrow phone ("38.40 kWh").
+        val unit = MaterialTheme.typography.labelMedium.toSpanStyle()
+        AnimatedText(value) {
+            val text = buildAnnotatedString {
+                append(it.substringBeforeLast(' '))
+                if (' ' in it) withStyle(unit) { append(" " + it.substringAfterLast(' ')) }
+            }
+            Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+/** The lock, one tap (and a confirmation) away; the other devices are on their own tabs. */
+@Composable
+private fun FrontDoorRow(state: HomeState, onIntent: (HomeIntent) -> Unit) {
+    val status = when {
+        !state.doorNodeOnline -> stringResource(R.string.home_node_offline_tile)
+        state.frontDoor.open -> stringResource(R.string.home_door_open)
+        !state.frontDoor.readerOk -> stringResource(R.string.home_door_reader_down)
+        else -> null
+    }
+    val unlock = { if (state.doorNodeOnline) onIntent(HomeIntent.RequestUnlockFrontDoor) }
+    CompactRow(
+        icon = Icons.Outlined.DoorFront,
+        text = listOfNotNull(stringResource(R.string.home_front_door), status).joinToString(" · "),
+        onClick = unlock,
+        actionLabel = stringResource(R.string.home_unlock_confirm).takeIf { state.doorNodeOnline },
+        onAction = unlock,
+    )
+}
 
 @Composable
 private fun DevicesOnDialog(devices: List<String>, onDismiss: () -> Unit) {
@@ -464,25 +477,27 @@ private fun lastAccessText(event: zhb.company.smart_home.domain.door.AccessEvent
 private val PreviewWinter = HomeState(
     connected = true,
     alerts = listOf(HomeAlert.NodeOffline("Ulazna vrata", lastWill = false)),
-    sections = HomeLayout.sections(HomeSignals(true, false, false)),
+    sections = HomeLayout.sections(HomeSignals(true, false, false, devicesOn = true)),
+    solar = SolarSummary(SolarPhase.STANDBY, 0.0, 20.05, -6270.0),
     heating = HeatingSummary(
         online = true, mainSwitch = true, pump = true, flowTemp = "34.3",
         status = zhb.company.smart_home.domain.heating.HeatPumpStatus.Running(minutes = 12, demand = true, minRunLeftMinutes = null),
         zones = listOf(ZoneSummary("ground", "21.5", "21.5", true)),
     ),
     outdoorTemp = "3.5", groundTemp = "21.5", groundHumidity = "45", upperTemp = "22.4", upperHumidity = "40",
-    poolTemp = "8.0", ledStripOn = true, yardNodeOnline = true, fountainNodeOnline = true, poolNodeOnline = true, doorNodeOnline = false,
+    doorNodeOnline = false,
     devicesOnList = listOf("LED traka (dvorište)"),
 )
 
 private val PreviewSummer = HomeState(
     connected = true,
-    sections = HomeLayout.sections(HomeSignals(false, true, false)),
+    sections = HomeLayout.sections(HomeSignals(false, true, false, devicesOn = true)),
+    solar = SolarSummary(SolarPhase.PRODUCING, 6420.0, 38.4, 5130.0),
     heating = HeatingSummary(online = true, mainSwitch = false),
     outdoorTemp = "31.2", groundTemp = "25.1", groundHumidity = "52", upperTemp = "26.8", upperHumidity = "48",
-    poolTemp = "26.4", sprinklerAuto = true, sprinklerStartTime = "05:30", poolPumpOn = true, poolHeatingOn = true,
-    yardNodeOnline = true, fountainNodeOnline = true, poolNodeOnline = true, doorNodeOnline = true,
-    devicesOnList = listOf("Pumpa bazena"),
+    sprinklerAuto = true, sprinklerStartTime = "05:30",
+    doorNodeOnline = true,
+    devicesOnList = listOf("LED traka (dvorište)", "Pumpa bazena"),
 )
 
 @androidx.compose.ui.tooling.preview.Preview(name = "Home - winter", heightDp = 900)
@@ -494,7 +509,7 @@ private fun HomeWinterPreview() {
     }
 }
 
-@androidx.compose.ui.tooling.preview.Preview(name = "Home - summer (dark)", heightDp = 900)
+@androidx.compose.ui.tooling.preview.Preview(name = "Home - summer (dark)", heightDp = 900, widthDp = 360)
 @Composable
 private fun HomeSummerPreview() {
     zhb.company.smart_home.ui.theme.SmartHomeTheme(darkTheme = true) {
