@@ -23,6 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +38,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
@@ -43,6 +50,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -51,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import zhb.company.smart_home.R
+import zhb.company.smart_home.ui.format.Durations
 import zhb.company.smart_home.ui.format.staleText
 import zhb.company.smart_home.ui.theme.AppTheme
 
@@ -206,8 +219,16 @@ fun BigValue(text: String, modifier: Modifier = Modifier, color: Color = Color.U
 }
 
 /**
+ * Automatic switch-off of a [DeviceTile]: [choices] in minutes, [leftSeconds] while it counts down.
+ * [onPick] switches the device on (or keeps it on) for the chosen minutes.
+ */
+class TileTimer(val choices: List<Int>, val leftSeconds: Int?, val onPick: (Int) -> Unit)
+
+/**
  * A switchable device. The whole tile toggles; it is highlighted while on. When [enabled] is false
  * (its node is offline) it shows [disabledReason] instead of [detail] and does not toggle.
+ * With [timer] the tile also has a button that picks, and then shows, the time until switch-off.
+ * [offColor] is for tiles that lie on a card, where the default would blend in.
  */
 @Composable
 fun DeviceTile(
@@ -219,9 +240,11 @@ fun DeviceTile(
     detail: String? = null,
     enabled: Boolean = true,
     disabledReason: String? = null,
+    timer: TileTimer? = null,
+    offColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     val s = AppTheme.status
-    val bg = animatedColor(if (on && enabled) s.activeContainer else MaterialTheme.colorScheme.surfaceContainer, "tileBg")
+    val bg = animatedColor(if (on && enabled) s.activeContainer else offColor, "tileBg")
     val fg = animatedColor(if (on && enabled) s.onActiveContainer else MaterialTheme.colorScheme.onSurface, "tileFg")
     val stateText = if (on) "uključeno" else "isključeno"
     Surface(
@@ -246,6 +269,59 @@ fun DeviceTile(
                     color = if (!enabled) s.danger else fg.copy(alpha = 0.75f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (timer != null) {
+                // Keeps the buttons of a row of tiles on one line when only one has a detail.
+                Spacer(modifier = Modifier.weight(1f))
+                TimerButton(timer, label, on, enabled, fg)
+            }
+        }
+    }
+}
+
+/** "Tajmer" or, while counting down, "još 45 min"; opens the choice of durations. */
+@Composable
+private fun TimerButton(timer: TileTimer, deviceLabel: String, on: Boolean, enabled: Boolean, color: Color) {
+    var open by remember { mutableStateOf(false) }
+    val left = timer.leftSeconds?.takeIf { on && enabled }?.let { Durations.compact(it.toLong()) }
+    val text = if (left != null) stringResource(R.string.timer_left, left) else stringResource(R.string.timer)
+    val description = stringResource(R.string.timer_desc, deviceLabel) + if (left != null) ", " + stringResource(R.string.garden_off_in, left) else ""
+    val content = if (enabled) color else color.copy(alpha = 0.38f)
+    Box {
+        // The touch target is 48 dp high (Surface enforces it); the pill itself is smaller.
+        Surface(
+            onClick = { open = true },
+            enabled = enabled,
+            shape = RoundedCornerShape(50),
+            color = content.copy(alpha = if (left != null) 0.16f else 0.08f),
+            modifier = Modifier.clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                if (enabled) onClick { open = true; true } else disabled()
+            },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)) {
+                Icon(Icons.Outlined.Timer, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
+                Text(
+                    text,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            timer.choices.forEach { minutes ->
+                val duration = Durations.compact(minutes * 60L)
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (on) R.string.timer_off_in else R.string.garden_on_for, duration)) },
+                    onClick = {
+                        open = false
+                        timer.onPick(minutes)
+                    },
                 )
             }
         }

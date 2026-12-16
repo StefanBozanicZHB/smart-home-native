@@ -30,9 +30,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Grass
 import androidx.compose.material.icons.outlined.Light
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Pool
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Stop
@@ -41,22 +41,18 @@ import androidx.compose.material.icons.outlined.Water
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.WbIncandescent
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -100,13 +96,13 @@ import zhb.company.smart_home.ui.components.SectionLabel
 import zhb.company.smart_home.ui.components.StatusChip
 import zhb.company.smart_home.ui.components.TileGrid
 import zhb.company.smart_home.ui.components.TileShape
+import zhb.company.smart_home.ui.components.TileTimer
 import zhb.company.smart_home.ui.components.Tone
 import zhb.company.smart_home.ui.components.adaptiveColumns
 import zhb.company.smart_home.ui.components.animatedColor
 import zhb.company.smart_home.ui.components.animatedItem
 import zhb.company.smart_home.ui.gate.GateCards
 import zhb.company.smart_home.ui.components.isLargeFont
-import zhb.company.smart_home.ui.format.Durations
 import zhb.company.smart_home.ui.format.staleText
 import zhb.company.smart_home.ui.components.staleValueColor
 import androidx.compose.ui.graphics.Color
@@ -185,7 +181,6 @@ private fun GardenContent(
         // Gates first: they are what is used most often from this screen.
         if (showGates) animatedItem("garden-gates") { GateCards() }
         animatedItem("garden-3") { SprinklerCard(state, onIntent, onOpenPlan) }
-        animatedItem("garden-4") { SoilMoistureCard() }
         animatedItem("garden-5") { SectionLabel(stringResource(R.string.garden_fountain_and_lights)) }
         animatedItem("garden-6") {
             TileGrid(
@@ -195,7 +190,8 @@ private fun GardenContent(
                         DeviceTile(
                             Icons.Outlined.Water, stringResource(R.string.garden_fountain_pump), state.fountainPumpOn,
                             { onIntent(GardenIntent.SetFountainPump(it)) }, m,
-                            detail = waitingOr(GardenOutput.FOUNTAIN_PUMP in state.slow, state.fountainPumpLeftSeconds, state.fountainPumpToday),
+                            detail = waitingOr(GardenOutput.FOUNTAIN_PUMP in state.slow, state.fountainPumpToday.takeIf { state.fountainPumpLeftSeconds == null }),
+                            timer = TileTimer(FOUNTAIN_TIMER_MINUTES, state.fountainPumpLeftSeconds) { onIntent(GardenIntent.SetFountainPump(true, it)) },
                             enabled = state.node1Online, disabledReason = if (state.node1Online) null else offline,
                         )
                     },
@@ -203,7 +199,8 @@ private fun GardenContent(
                         DeviceTile(
                             Icons.Outlined.Light, stringResource(R.string.garden_fountain_light), state.fountainLightOn,
                             { onIntent(GardenIntent.SetFountainLight(it)) }, m,
-                            detail = waitingOr(GardenOutput.FOUNTAIN_LIGHT in state.slow, state.fountainLightLeftSeconds, state.fountainLightToday),
+                            detail = waitingOr(GardenOutput.FOUNTAIN_LIGHT in state.slow, state.fountainLightToday.takeIf { state.fountainLightLeftSeconds == null }),
+                            timer = TileTimer(FOUNTAIN_TIMER_MINUTES, state.fountainLightLeftSeconds) { onIntent(GardenIntent.SetFountainLight(true, it)) },
                             enabled = state.node1Online, disabledReason = if (state.node1Online) null else offline,
                         )
                     },
@@ -211,7 +208,8 @@ private fun GardenContent(
                         DeviceTile(
                             Icons.Outlined.Lightbulb, stringResource(R.string.garden_led_strip), state.ledStripOn,
                             { onIntent(GardenIntent.SetLedStrip(it)) }, m,
-                            detail = waitingOr(GardenOutput.LED_STRIP in state.slow, state.ledStripLeftSeconds, state.ledStripToday),
+                            detail = waitingOr(GardenOutput.LED_STRIP in state.slow, state.ledStripToday.takeIf { state.ledStripLeftSeconds == null }),
+                            timer = TileTimer(FOUNTAIN_TIMER_MINUTES, state.ledStripLeftSeconds) { onIntent(GardenIntent.SetLedStrip(true, it)) },
                             enabled = state.yardOnline, disabledReason = if (state.yardOnline) null else offline,
                         )
                     },
@@ -219,32 +217,13 @@ private fun GardenContent(
                         DeviceTile(
                             Icons.Outlined.WbIncandescent, stringResource(R.string.garden_bulb), state.bulbOn,
                             { onIntent(GardenIntent.SetBulb(it)) }, m,
-                            detail = waitingOr(GardenOutput.BULB in state.slow, state.bulbLeftSeconds, state.bulbToday),
+                            detail = waitingOr(GardenOutput.BULB in state.slow, state.bulbToday.takeIf { state.bulbLeftSeconds == null }),
+                            timer = TileTimer(FOUNTAIN_TIMER_MINUTES, state.bulbLeftSeconds) { onIntent(GardenIntent.SetBulb(true, it)) },
                             enabled = state.yardOnline, disabledReason = if (state.yardOnline) null else offline,
                         )
                     },
                 ),
             )
-        }
-        animatedItem("garden-7") {
-            Column {
-                TimerRow(
-                    stringResource(R.string.garden_fountain_timer),
-                    state.node1Online,
-                    listOf(
-                        stringResource(R.string.garden_fountain_pump_short) to { m: Int -> onIntent(GardenIntent.SetFountainPump(true, m)) },
-                        stringResource(R.string.garden_fountain_light_short) to { m: Int -> onIntent(GardenIntent.SetFountainLight(true, m)) },
-                    ),
-                )
-                TimerRow(
-                    stringResource(R.string.garden_lights_timer),
-                    state.yardOnline,
-                    listOf(
-                        stringResource(R.string.garden_led_strip_short) to { m: Int -> onIntent(GardenIntent.SetLedStrip(true, m)) },
-                        stringResource(R.string.garden_bulb_short) to { m: Int -> onIntent(GardenIntent.SetBulb(true, m)) },
-                    ),
-                )
-            }
         }
         // Only once a node announces schedules (newer firmware).
         if (state.schedulesSupported) {
@@ -256,43 +235,11 @@ private fun GardenContent(
     }
 }
 
-/** "Uključi na…" for outputs the node switches off by itself (fountain, lights, pool). */
-@Composable
-private fun TimerRow(
-    title: String,
-    enabled: Boolean,
-    items: List<Pair<String, (Int) -> Unit>>,
-    choices: List<Int> = FOUNTAIN_TIMER_MINUTES,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        items.forEach { (label, onPick) -> TimerMenu(label, enabled, choices, onPick = onPick) }
-    }
-}
-
+/** Choices of the timer button on the fountain and light tiles. */
 private val FOUNTAIN_TIMER_MINUTES = listOf(30, 60, 120, 240)
 
 /** The pool pump and heating usually run for hours. */
 private val POOL_TIMER_MINUTES = listOf(60, 120, 240, 480)
-
-@Composable
-private fun TimerMenu(label: String, enabled: Boolean, choices: List<Int> = FOUNTAIN_TIMER_MINUTES, onPick: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }, enabled = enabled) { Text(label) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            choices.forEach { minutes ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.garden_on_for, Durations.compact(minutes * 60L))) },
-                    onClick = {
-                        open = false
-                        onPick(minutes)
-                    },
-                )
-            }
-        }
-    }
-}
 
 /**
  * Sprinklers on Node 1: what is watering now (zone, phase, time left), the six zones with their
@@ -437,17 +384,6 @@ private fun MinutesDialog(zone: Int, onConfirm: (Int) -> Unit, onDismiss: () -> 
     )
 }
 
-/** Placeholder until the soil moisture sensor exists (planned next year). */
-@Composable
-private fun SoilMoistureCard() {
-    DashboardCard {
-        CardHeader(Icons.Outlined.Grass, stringResource(R.string.garden_soil)) {
-            StatusChip(stringResource(R.string.garden_soon), Tone.NEUTRAL)
-        }
-        Text(stringResource(R.string.garden_soil_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
 @Composable
 private fun PoolCard(state: GardenState, onIntent: (GardenIntent) -> Unit) {
     DashboardCard {
@@ -459,47 +395,44 @@ private fun PoolCard(state: GardenState, onIntent: (GardenIntent) -> Unit) {
         Appearing(state.poolOnline && !state.poolSensorOk) {
             Text(stringResource(R.string.garden_pool_sensor_missing), style = MaterialTheme.typography.bodySmall, color = AppTheme.status.warning)
         }
-        SwitchRow(stringResource(R.string.garden_pool_pump), state.poolPumpOn, state.poolOnline) { onIntent(GardenIntent.SetPoolPump(it)) }
-        Appearing(waitingOr(GardenOutput.POOL_PUMP in state.slow, state.poolPumpLeftSeconds?.takeIf { state.poolPumpOn })) {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        val heatingOn = state.poolHeatingOn
-        if (heatingOn != null) {
-            SwitchRow(stringResource(R.string.garden_pool_heating), heatingOn, state.poolOnline) { onIntent(GardenIntent.SetPoolHeating(it)) }
-            Appearing(waitingOr(GardenOutput.POOL_HEATING in state.slow, state.poolHeatingLeftSeconds?.takeIf { heatingOn })) {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val offline = if (state.poolOnline) null else stringResource(R.string.home_node_offline_tile)
+        val tiles = buildList<@Composable (Modifier) -> Unit> {
+            add { m ->
+                DeviceTile(
+                    Icons.Outlined.Water, stringResource(R.string.garden_pool_pump), state.poolPumpOn,
+                    { onIntent(GardenIntent.SetPoolPump(it)) }, m,
+                    detail = waitingOr(GardenOutput.POOL_PUMP in state.slow),
+                    enabled = state.poolOnline, disabledReason = offline,
+                    timer = TileTimer(POOL_TIMER_MINUTES, state.poolPumpLeftSeconds) { onIntent(GardenIntent.SetPoolPump(true, it)) },
+                    offColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
+            }
+            state.poolHeatingOn?.let { heatingOn ->
+                add { m ->
+                    DeviceTile(
+                        Icons.Outlined.LocalFireDepartment, stringResource(R.string.garden_pool_heating), heatingOn,
+                        { onIntent(GardenIntent.SetPoolHeating(it)) }, m,
+                        detail = waitingOr(GardenOutput.POOL_HEATING in state.slow),
+                        enabled = state.poolOnline, disabledReason = offline,
+                        timer = TileTimer(POOL_TIMER_MINUTES, state.poolHeatingLeftSeconds) { onIntent(GardenIntent.SetPoolHeating(true, it)) },
+                        offColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    )
+                }
             }
         }
-        TimerRow(
-            stringResource(R.string.garden_pool_timer),
-            state.poolOnline,
-            buildList {
-                add(stringResource(R.string.garden_fountain_pump_short) to { m: Int -> onIntent(GardenIntent.SetPoolPump(true, m)) })
-                if (heatingOn != null) add(stringResource(R.string.garden_pool_heating_short) to { m: Int -> onIntent(GardenIntent.SetPoolHeating(true, m)) })
-            },
-            POOL_TIMER_MINUTES,
-        )
+        TileGrid(columns = minOf(adaptiveColumns(2), tiles.size), tiles = tiles)
     }
 }
 
 /**
- * "čeka čvor…" while the answer is late, else the time until the output switches off, else
- * today's schedule window ("danas 16:52–23:30").
+ * "čeka čvor…" while the answer is late, else today's schedule window ("danas 16:52–23:30").
+ * The time until the output switches off is on the tile's timer button.
  */
 @Composable
-private fun waitingOr(waiting: Boolean, leftSeconds: Int?, today: TodayWindow? = null): String? = when {
+private fun waitingOr(waiting: Boolean, today: TodayWindow? = null): String? = when {
     waiting -> stringResource(R.string.garden_waiting)
-    leftSeconds != null -> stringResource(R.string.garden_off_in, leftText(leftSeconds))
     today != null -> todayWindowText(today)
     else -> null
-}
-
-@Composable
-private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
-    }
 }
 
 /**

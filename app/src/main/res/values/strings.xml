@@ -133,22 +133,15 @@
     <!-- Garden map and zones -->
     <string name="garden_map">Mapa</string>
     <string name="garden_zone_desc">Zona %1$d</string>
-    <string name="garden_soil">Vlažnost zemljišta</string>
-    <string name="garden_soon">uskoro</string>
-    <string name="garden_soil_text">Pojaviće se kad senzor počne da šalje podatke. Prskalice će moći da preskoče zalivanje kad je zemlja vlažna.</string>
     <string name="garden_fountain_and_lights">Fontana i svetla</string>
-    <string name="garden_fountain_timer">Fontana sa automatskim gašenjem</string>
-    <string name="garden_lights_timer">Svetla sa automatskim gašenjem</string>
-    <string name="garden_pool_timer">Bazen sa automatskim gašenjem</string>
-    <string name="garden_pool_heating_short">Grejanje…</string>
     <string name="garden_pool_sensor_missing">Senzor temperature vode ne odgovara; temperatura se ne prikazuje dok se ne javi.</string>
-    <string name="garden_led_strip_short">LED traka…</string>
-    <string name="garden_bulb_short">Sijalica…</string>
     <string name="garden_sensor_missing">Senzor spoljne temperature ne odgovara. Temperatura se ne prikazuje dok se ne javi.</string>
-    <string name="garden_fountain_pump_short">Pumpa…</string>
-    <string name="garden_fountain_light_short">Svetlo…</string>
     <string name="garden_on_for">Uključi na %1$s</string>
     <string name="garden_off_in">gasi se za %1$s</string>
+    <string name="timer">Tajmer</string>
+    <string name="timer_left">još %1$s</string>
+    <string name="timer_off_in">Ugasi za %1$s</string>
+    <string name="timer_desc">Tajmer: %1$s</string>
     <string name="garden_waiting">čeka čvor…</string>
     <string name="garden_minutes_short">%1$d min</string>
     <string name="garden_zone_running">zaliva se sada</string>
