@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gate widget (widget/GateWidget.kt): one disc per gate built into the app, a tap opens that gate.
+     Drawn once when added; a build without gates shows the first disc with a hint. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="horizontal">
+
+    <LinearLayout
+        android:id="@+id/gate_slot_1"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:visibility="visible">
+
+        <ImageView
+            android:id="@+id/gate_button_1"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:background="@drawable/widget_door_background"
+            android:padding="13dp"
+            android:src="@drawable/widget_gate_icon"
+            android:contentDescription="@string/gate_widget_action" />
+
+        <TextView
+            android:id="@+id/gate_label_1"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:shadowColor="#99000000"
+            android:shadowRadius="3"
+            android:textColor="#FFFFFFFF"
+            android:textSize="12sp"
+            android:text="@string/gate_widget_name" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/gate_slot_2"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/gate_button_2"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:background="@drawable/widget_door_background"
+            android:padding="13dp"
+            android:src="@drawable/widget_gate_icon"
+            android:contentDescription="@string/gate_widget_action" />
+
+        <TextView
+            android:id="@+id/gate_label_2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:shadowColor="#99000000"
+            android:shadowRadius="3"
+            android:textColor="#FFFFFFFF"
+            android:textSize="12sp"
+            android:text="" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/gate_slot_3"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/gate_button_3"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:background="@drawable/widget_door_background"
+            android:padding="13dp"
+            android:src="@drawable/widget_gate_icon"
+            android:contentDescription="@string/gate_widget_action" />
+
+        <TextView
+            android:id="@+id/gate_label_3"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:shadowColor="#99000000"
+            android:shadowRadius="3"
+            android:textColor="#FFFFFFFF"
+            android:textSize="12sp"
+            android:text="" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/gate_hint"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="2"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:shadowColor="#99000000"
+        android:shadowRadius="3"
+        android:text="@string/gate_widget_not_linked"
+        android:textColor="#FFFFFFFF"
+        android:textSize="12sp" />
+</LinearLayout>

@@ -120,6 +120,22 @@
         <receiver
             android:name=".widget.DoorWidgetClickReceiver"
             android:exported="false" />
+        <!-- Yard gate buttons: redrawn only when gates are linked or removed. The tap goes to the
+             receiver below, which is not exported, so no other app can open a gate through it. -->
+        <receiver
+            android:name=".widget.GateWidgetProvider"
+            android:exported="true"
+            android:label="@string/gate_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/gate_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.GateWidgetClickReceiver"
+            android:exported="false" />
         <!-- Voice command for the wall tablet's radio: the speech prompt, then the command over MQTT.
              Not exported; the widget and the tile below start it with their own intents. -->
         <activity

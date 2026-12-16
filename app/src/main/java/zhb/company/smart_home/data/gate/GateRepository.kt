@@ -24,6 +24,10 @@ class GateRepository(
     private val _gates = MutableStateFlow<Map<String, GateState>>(emptyMap())
     val gates: StateFlow<Map<String, GateState>> = _gates.asStateFlow()
 
+    private val _bridgeOnline = MutableStateFlow<Boolean?>(null)
+    /** The bridge's retained `kapija/bridge`; null until heard. */
+    val bridgeOnline: StateFlow<Boolean?> = _bridgeOnline.asStateFlow()
+
     private val commands = NodeCommandClient(mqtt, commandTimeoutMs, newId)
 
     init {
@@ -37,6 +41,10 @@ class GateRepository(
         if (!topic.startsWith(GateJson.BASE)) return
         val path = topic.substring(GateJson.BASE.length)
         if (path == GateJson.RESULT) return commands.onResult(payload)
+        if (path == GateJson.BRIDGE) {
+            _bridgeOnline.value = payload.trim() == "online"
+            return
+        }
         val parts = path.split('/')
         if (parts.size != 2 || parts[1] != "state") return
         val id = parts[0]

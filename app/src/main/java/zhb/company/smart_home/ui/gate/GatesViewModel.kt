@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import zhb.company.smart_home.R
-import zhb.company.smart_home.data.gate.GateRepository
+import zhb.company.smart_home.data.gate.GateControl
 import zhb.company.smart_home.data.node.CommandOutcome
 import zhb.company.smart_home.domain.gate.GateCommand
 import zhb.company.smart_home.domain.gate.GateState
@@ -34,7 +34,7 @@ sealed interface GatesIntent {
 }
 
 /** Yard gates at the top of the yard screen: a tile per gate, controls in a dialog that shows the live state. */
-class GatesViewModel(private val repository: GateRepository) : ViewModel() {
+class GatesViewModel(private val repository: GateControl) : ViewModel() {
 
     private val selectedId = MutableStateFlow<String?>(null)
     private val sending = MutableStateFlow<Set<String>>(emptySet())
@@ -55,7 +55,10 @@ class GatesViewModel(private val repository: GateRepository) : ViewModel() {
 
     fun onIntent(intent: GatesIntent) {
         when (intent) {
-            is GatesIntent.Select -> selectedId.value = intent.id
+            is GatesIntent.Select -> {
+                selectedId.value = intent.id
+                repository.refresh(intent.id) // away from home: read the state from the TMT cloud
+            }
             GatesIntent.Dismiss -> selectedId.value = null
             is GatesIntent.Send -> send(intent.id, intent.command)
         }

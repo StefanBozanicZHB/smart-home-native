@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gate widget (widget/GateWidget.kt): 2x1, never updated (updatePeriodMillis 0, no work in the
+     background); a tap sends the open command once. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/gate_widget_description"
+    android:initialLayout="@layout/widget_gate"
+    android:previewLayout="@layout/widget_gate"
+    android:minWidth="110dp"
+    android:minHeight="40dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:resizeMode="horizontal"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

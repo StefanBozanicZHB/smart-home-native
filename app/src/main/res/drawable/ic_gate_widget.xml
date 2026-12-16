@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gate (Material "fence" icon) for the gate widget's discs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M21,12v-2h-2V7l-3,-3l-2,2l-2,-2l-2,2L8,4L5,7v3H3v2h2v2H3v2h2v4h14v-4h2v-2h-2v-2H21zM16,6.83l1,1V10h-2V7.83l0.41,-0.41L16,6.83zM12,6.83l1,1V10h-2V7.83L12,6.83zM11,14v-2h2v2H11zM13,16v2h-2v-2H13zM9,18H7v-2h2V18zM9,14H7v-2h2V14zM9,10H7V7.83l1,-1l1,1V10zM17,18h-2v-2h2V18zM17,14h-2v-2h2V14z" />
+</vector>

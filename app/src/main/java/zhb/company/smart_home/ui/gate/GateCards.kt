@@ -145,7 +145,7 @@ private fun GateDialog(gate: GateState, sending: Boolean, last: GateCommand?, on
                     }
                 }
                 Text(
-                    stringResource(R.string.gate_via_cloud),
+                    stringResource(if (gate.direct) R.string.gate_via_phone else R.string.gate_via_cloud),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

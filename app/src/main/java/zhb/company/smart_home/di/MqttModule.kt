@@ -24,7 +24,15 @@ import zhb.company.smart_home.data.door.Node3Repository
 import zhb.company.smart_home.data.mqtt.BrokerCache
 import zhb.company.smart_home.data.mqtt.EncryptedBrokerCache
 import zhb.company.smart_home.data.climate.AcRepository
+import zhb.company.smart_home.BuildConfig
+import zhb.company.smart_home.data.gate.AndroidHomeNetwork
+import zhb.company.smart_home.data.gate.GateControl
 import zhb.company.smart_home.data.gate.GateRepository
+import zhb.company.smart_home.data.gate.tmt.HiveMqTmtDirect
+import zhb.company.smart_home.data.gate.tmt.TmtDirect
+import zhb.company.smart_home.data.gate.tmt.TmtGates
+import zhb.company.smart_home.data.mqtt.OneShotCommand
+import zhb.company.smart_home.data.mqtt.SavedBrokers
 import zhb.company.smart_home.data.solar.SolarRepository
 import zhb.company.smart_home.data.garden.Node1Repository
 import zhb.company.smart_home.data.garden.Node2Repository
@@ -85,6 +93,18 @@ val mqttModule = module {
     single(createdAtStart = true) { AcRepository(mqtt = get()) }
     // Yard gates (TMT bridge on the RPi, through the TMT Chow cloud).
     single(createdAtStart = true) { GateRepository(mqtt = get()) }
+    // Away from home the gates go straight through the TMT cloud with this phone's certificates.
+    single { TmtGates(BuildConfig.TMT_GATES) }
+    single<TmtDirect> { HiveMqTmtDirect() }
+    single { SavedBrokers(auth = get(), cache = get(), configSource = get<FirebaseRtdbApi>()) }
+    // Shorter connect timeout than the app's: a house that is not there should not hold the gate up.
+    single { OneShotCommand(HiveMqConnector(timeoutSeconds = 3)) }
+    single {
+        GateControl(
+            mqtt = get(), bridge = get(), tmtGates = get(), direct = get(), brokers = get<SavedBrokers>()::endpoints, oneShot = get(),
+            network = AndroidHomeNetwork(androidContext()), scope = get(named(APP_SCOPE)),
+        )
+    }
     single(createdAtStart = true) { Node10Repository(mqtt = get()) }
     single(createdAtStart = true) { SolarRepository(mqtt = get()) }
     single { GoodNightUseCase(get(), get(), get()) }
@@ -102,10 +122,7 @@ val mqttModule = module {
     // Radio commands over MQTT: the tablet answers them (wall mode only), phones send them.
     single(createdAtStart = true) { RadioCommandServer(mqtt = get(), actions = get(), wallMode = get(), scope = get(named(APP_SCOPE))) }
     single {
-        RadioRemote(
-            mqtt = get(), gates = get(), auth = get(), brokers = get(),
-            configSource = get<FirebaseRtdbApi>(), connector = get(),
-        )
+        RadioRemote(mqtt = get(), gates = get(), auth = get(), brokers = get(), oneShot = get())
     }
     single { TabletReporter(context = androidContext(), mqtt = get(), scope = get(named(APP_SCOPE))) }
     single {

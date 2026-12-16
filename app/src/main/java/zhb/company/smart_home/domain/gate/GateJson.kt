@@ -42,11 +42,18 @@ data class GateState(
     val online: Boolean,
     /** Unix seconds of the bridge's state. */
     val timestamp: Long? = null,
+    /**
+     * Read by the phone straight from the TMT cloud, because the bridge is out of reach (away from
+     * home): a snapshot, not followed live like the bridge's state.
+     */
+    val direct: Boolean = false,
 )
 
 object GateJson {
     const val BASE = "bozaSub/kuca/kapija/"
     const val RESULT = "result"
+    /** Retained `online` / `offline` (the bridge's Last Will). */
+    const val BRIDGE = "bridge"
 
     fun setTopic(id: String) = "$BASE$id/set"
 
