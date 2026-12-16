@@ -12,6 +12,7 @@ sealed class Destination(val route: String) {
     data object Solar : Destination("solar")
     data object System : Destination("system")
     data object VoiceCommands : Destination("voice_commands")
+    data object Rpi : Destination("rpi")
     data object HeatingSensors : Destination("heating_sensors")
     data object HeatingCalibration : Destination("heating_calibration")
     data object Notifications : Destination("notifications")

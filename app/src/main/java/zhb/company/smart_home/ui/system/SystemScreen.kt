@@ -48,14 +48,16 @@ import zhb.company.smart_home.ui.history.HistoryViewModel
 import zhb.company.smart_home.ui.history.AvailabilityCard
 import zhb.company.smart_home.ui.history.loggerStatusText
 
-/** Nodes (status, signal, firmware), broker connection and the entry to settings. */
+/** Nodes (status, signal, firmware), broker connection, Raspberry Pi health and the entry to settings. */
 @Composable
 fun SystemScreen(
     onOpenNode: (String) -> Unit,
     onBack: () -> Unit,
     onOpenVoice: () -> Unit = {},
+    onOpenRpi: () -> Unit = {},
     onSignedOut: () -> Unit = {},
     viewModel: ConnectionsViewModel = koinViewModel(),
+    rpiViewModel: RpiStatusViewModel = koinViewModel(),
     repository: SmartHomeRepository = koinInject(),
     historyViewModel: HistoryViewModel = koinViewModel(),
 ) {
@@ -63,6 +65,8 @@ fun SystemScreen(
     val history by historyViewModel.state.collectAsStateWithLifecycle()
     HistoryAutoLoad(historyViewModel, setOf(HistoryPeriod.MONTH), withMeta = true)
     val connection by repository.connectionState.collectAsStateWithLifecycle()
+    RpiAutoRefresh(rpiViewModel)
+    val rpi by rpiViewModel.state.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
 
     SystemContent(
@@ -71,8 +75,10 @@ fun SystemScreen(
         onOpenSettings = { showSettings = true },
         onOpenNode = onOpenNode,
         onOpenVoice = onOpenVoice,
+        onOpenRpi = onOpenRpi,
         onBack = onBack,
         history = history,
+        rpi = rpi,
     )
     if (showSettings) SystemSettingsDialog(onDismiss = { showSettings = false }, onSignedOut = onSignedOut)
 }
@@ -84,8 +90,10 @@ private fun SystemContent(
     onOpenSettings: () -> Unit,
     onOpenNode: (String) -> Unit = {},
     onOpenVoice: () -> Unit = {},
+    onOpenRpi: () -> Unit = {},
     onBack: () -> Unit = {},
     history: HistoryState = HistoryState(),
+    rpi: RpiUiState = RpiUiState(),
 ) {
     val nodes = state.nodes
     val online = nodes.count { it.status == NodeStatus.ONLINE }
@@ -122,6 +130,7 @@ private fun SystemContent(
                 }
             }
         }
+        animatedItem("system-rpi") { RpiStatusCard(rpi, onClick = onOpenRpi) }
         animatedItem("system-4") {
             DashboardCard {
                 CardHeader(Icons.Outlined.Memory, stringResource(R.string.system_nodes))
@@ -133,7 +142,7 @@ private fun SystemContent(
     }
 }
 
-@androidx.compose.ui.tooling.preview.Preview(name = "System", heightDp = 900)
+@androidx.compose.ui.tooling.preview.Preview(name = "System", heightDp = 1100)
 @androidx.compose.ui.tooling.preview.Preview(name = "System - font 200%", heightDp = 2000, fontScale = 2f)
 @Composable
 private fun SystemPreview() {
@@ -150,6 +159,7 @@ private fun SystemPreview() {
                 ),
                 connected = true,
                 onOpenSettings = {},
+                rpi = previewRpiState(),
             )
         }
     }

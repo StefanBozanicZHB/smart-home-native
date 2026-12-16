@@ -25,6 +25,7 @@ import zhb.company.smart_home.ui.settings.ConnectionsViewModel
 import zhb.company.smart_home.ui.settings.SettingsViewModel
 import zhb.company.smart_home.ui.solar.SolarViewModel
 import zhb.company.smart_home.ui.system.NodeDetailViewModel
+import zhb.company.smart_home.ui.system.RpiStatusViewModel
 import zhb.company.smart_home.ui.wall.WallViewModel
 import zhb.company.smart_home.data.local.AppPreferences
 
@@ -45,6 +46,7 @@ val viewModelModule = module {
     viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { ConnectionsViewModel(get()) }
     viewModel { params -> NodeDetailViewModel(params.get(), get()) }
+    viewModel { RpiStatusViewModel(get(), get()) }
     viewModel { ThemeStateHolder(get()) }
     viewModel { ReportsViewModel(get()) }
     viewModel { HistoryViewModel(get()) }

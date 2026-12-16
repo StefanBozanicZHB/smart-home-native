@@ -1035,4 +1035,127 @@
     <string name="solar_history_note_power">Prosečna snaga u kW; „Iz panela“ je deo potrošnje kuće koji pokrivaju paneli.</string>
     <string name="solar_history_note_month">Energija po danu u kWh, iz dnevnih brojila das-solar-a.</string>
     <string name="solar_updated">Očitano %1$s · inverter %2$s · most %3$s</string>
+
+    <!-- Raspberry Pi status (das-notifier, bozaSub/kuca/rpi/status) -->
+    <string name="rpi_title">Raspberry Pi</string>
+    <string name="rpi_all_ok">Sve u redu</string>
+    <plurals name="rpi_warnings">
+        <item quantity="one">%1$d upozorenje</item>
+        <item quantity="few">%1$d upozorenja</item>
+        <item quantity="other">%1$d upozorenja</item>
+    </plurals>
+    <plurals name="rpi_problems">
+        <item quantity="one">%1$d problem</item>
+        <item quantity="few">%1$d problema</item>
+        <item quantity="other">%1$d problema</item>
+    </plurals>
+    <string name="rpi_no_data">Nema podataka</string>
+    <string name="rpi_no_data_detail">Stanje sa RPi-ja još nije stiglo ni preko brokera ni iz oblaka.</string>
+    <string name="rpi_no_data_error">Stanje sa RPi-ja nije stiglo preko brokera, a oblak nije dostupan.</string>
+    <string name="rpi_source_live">uživo</string>
+    <string name="rpi_source_live_old">preko brokera, pre %1$s</string>
+    <string name="rpi_source_cloud">iz oblaka, pre %1$s</string>
+    <string name="rpi_ago">pre %1$s</string>
+    <string name="rpi_in">za %1$s</string>
+    <string name="rpi_time_ago">%1$s (pre %2$s)</string>
+    <string name="rpi_time_in">%1$s (za %2$s)</string>
+    <string name="rpi_yes">da</string>
+    <string name="rpi_no">ne</string>
+    <string name="rpi_card_uptime">Radi %1$s</string>
+    <string name="rpi_card_disk">Kartica %1$d %% zauzeta, slobodno %2$s</string>
+    <string name="rpi_card_power_ok">Napajanje bez padova napona (24 h)</string>
+    <string name="rpi_card_db_ok">Baza proverena %1$s, ispravna</string>
+    <string name="rpi_card_db_failed">Baza proverena %1$s, ima problema</string>
+    <string name="rpi_card_services" tools:ignore="PluralsCandidate">Servisi: %1$d / %2$d rade</string>
+
+    <string name="rpi_problem_stale">Podaci sa RPi-ja stari %1$s</string>
+    <string name="rpi_problem_stale_unknown">Podaci sa RPi-ja bez vremena</string>
+    <string name="rpi_problem_stale_detail">RPi ili das-notifier možda ne rade.</string>
+    <string name="rpi_problem_service_failed">Servis pao: %1$s</string>
+    <string name="rpi_problem_service_stopped">Servis ne radi: %1$s</string>
+    <string name="rpi_problem_job_failed">Posao nije uspeo: %1$s</string>
+    <string name="rpi_problem_job_timer_off">Posao se više ne pokreće: %1$s</string>
+    <string name="rpi_problem_storage" tools:ignore="PluralsCandidate">Greške na kartici: %1$d</string>
+    <string name="rpi_problem_storage_detail">Kartica kvari podatke, treba je zameniti.</string>
+    <string name="rpi_problem_db_failed">Provera baze našla probleme</string>
+    <string name="rpi_problem_db_old">Baza nije proverena %1$s</string>
+    <string name="rpi_problem_db_never">Baza još nije proverena</string>
+    <string name="rpi_problem_logger">Logger ne beleži već %1$s</string>
+    <string name="rpi_problem_undervoltage_now">Pad napona upravo sada</string>
+    <string name="rpi_problem_undervoltage" tools:ignore="PluralsCandidate">Pad napona: %1$d u poslednja 24 h</string>
+    <string name="rpi_problem_undervoltage_last">Poslednji %1$s. Proveri napajanje i kabl.</string>
+    <string name="rpi_problem_disk">Kartica skoro puna: %1$d %%</string>
+    <string name="rpi_problem_cpu">Procesor se greje: %1$s °C</string>
+    <string name="rpi_problem_clock">Sat nije sinhronizovan</string>
+    <string name="rpi_problem_alert_since">Aktivno od %1$s</string>
+
+    <string name="rpi_alert_undervoltage">Pad napona</string>
+    <string name="rpi_alert_storage_errors">Greške na kartici</string>
+    <string name="rpi_alert_db_check">Provera baze</string>
+    <string name="rpi_alert_unit_failed">Pao posao %1$s</string>
+    <string name="rpi_alert_logger_service">Logger ne radi</string>
+    <string name="rpi_alert_logger_mount">Disk za logger nije montiran</string>
+    <string name="rpi_alert_logger_stale">Logger ne beleži</string>
+    <string name="rpi_alert_logger_disk">Malo mesta za bazu</string>
+    <string name="rpi_alert_clock_unsynced">Sat nije sinhronizovan</string>
+    <string name="rpi_alert_broker_offline">MQTT broker ne radi</string>
+    <string name="rpi_alert_solar_bridge">Most za solarnu elektranu ne radi</string>
+    <string name="rpi_alert_solar_inverter">Inverter se ne javlja</string>
+    <string name="rpi_alert_solar_fault">Greška na inverteru</string>
+    <string name="rpi_alert_safe_mode">Bezbedni režim grejanja: %1$s</string>
+    <string name="rpi_alert_offline">Čvor nije dostupan: %1$s</string>
+
+    <string name="rpi_section_problems">Problemi</string>
+    <string name="rpi_section_services">Servisi</string>
+    <string name="rpi_section_jobs">Povremeni poslovi</string>
+    <string name="rpi_section_storage">Skladište</string>
+    <string name="rpi_section_power">Napajanje</string>
+    <string name="rpi_section_system">Sistem</string>
+    <string name="rpi_no_problems">Nema problema.</string>
+    <string name="rpi_empty_list">RPi nije poslao spisak.</string>
+
+    <string name="rpi_service_active">Radi</string>
+    <string name="rpi_service_transition">Menja stanje</string>
+    <string name="rpi_service_stopped">Zaustavljen</string>
+    <string name="rpi_service_failed">Pao</string>
+    <string name="rpi_since">od %1$s</string>
+    <string name="rpi_job_ok">Uspešno</string>
+    <string name="rpi_job_running">Radi sada</string>
+    <string name="rpi_job_failed">Neuspešno</string>
+    <string name="rpi_job_timer_off">Isključen</string>
+    <string name="rpi_job_last">Poslednji put</string>
+    <string name="rpi_job_next">Sledeći put</string>
+    <string name="rpi_job_result">Rezultat: %1$s</string>
+
+    <string name="rpi_disk">Kartica</string>
+    <string name="rpi_disk_value">%1$d %% zauzeto, slobodno %2$s od %3$s</string>
+    <string name="rpi_storage_errors">Greške na kartici (ext4)</string>
+    <string name="rpi_db_check">Provera baze</string>
+    <string name="rpi_db_check_ok">ispravna</string>
+    <string name="rpi_db_check_failed" tools:ignore="PluralsCandidate">%1$d problema</string>
+    <string name="rpi_db_check_failed_unknown">neispravna</string>
+    <string name="rpi_db_check_at">Provereno</string>
+    <string name="rpi_db_check_first">Prvi problem</string>
+    <string name="rpi_logger_last">Logger, poslednji upis</string>
+    <string name="rpi_logger_db">Veličina baze</string>
+
+    <string name="rpi_power_events">Padovi napona (24 h)</string>
+    <string name="rpi_power_last">Poslednji pad</string>
+    <string name="rpi_power_now">Sada</string>
+    <string name="rpi_power_now_low">pad napona</string>
+    <string name="rpi_power_now_ok">u redu</string>
+    <string name="rpi_power_throttled">Usporavan od paljenja</string>
+
+    <string name="rpi_uptime">Radi</string>
+    <string name="rpi_uptime_value">%1$s (upaljen %2$s)</string>
+    <string name="rpi_cpu_temp">Temperatura procesora</string>
+    <string name="rpi_load">Opterećenje (1, 5, 15 min)</string>
+    <string name="rpi_memory">Memorija</string>
+    <string name="rpi_memory_value">slobodno %1$s od %2$s</string>
+    <string name="rpi_clock">Sat</string>
+    <string name="rpi_clock_synced">sinhronizovan</string>
+    <string name="rpi_clock_unsynced">nije sinhronizovan</string>
+    <string name="rpi_notifier">das-notifier</string>
+    <string name="rpi_host">Host</string>
+    <string name="rpi_updated">Stanje od %1$s, %2$s</string>
 </resources>

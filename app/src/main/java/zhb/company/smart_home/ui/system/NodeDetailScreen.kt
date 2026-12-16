@@ -227,7 +227,7 @@ private fun NetworkCard(health: NodeHealth) {
  * addresses do not break in the middle. [copyable] adds a copy button.
  */
 @Composable
-private fun InfoRow(label: String, value: String, copyable: Boolean = false, valueColor: Color = Color.Unspecified) {
+internal fun InfoRow(label: String, value: String, copyable: Boolean = false, valueColor: Color = Color.Unspecified) {
     val stacked = isLargeFont()
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
         val labelText: @Composable (Modifier) -> Unit = {

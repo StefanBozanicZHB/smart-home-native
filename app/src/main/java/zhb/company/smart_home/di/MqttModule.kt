@@ -34,6 +34,7 @@ import zhb.company.smart_home.data.gate.tmt.TmtGates
 import zhb.company.smart_home.data.mqtt.OneShotCommand
 import zhb.company.smart_home.data.mqtt.SavedBrokers
 import zhb.company.smart_home.data.solar.SolarRepository
+import zhb.company.smart_home.data.rpi.RpiStatusRepository
 import zhb.company.smart_home.data.garden.Node1Repository
 import zhb.company.smart_home.data.garden.Node2Repository
 import zhb.company.smart_home.data.garden.Node6Repository
@@ -107,6 +108,8 @@ val mqttModule = module {
     }
     single(createdAtStart = true) { Node10Repository(mqtt = get()) }
     single(createdAtStart = true) { SolarRepository(mqtt = get()) }
+    // RPi health from das-notifier; listens from the start for the retained document.
+    single(createdAtStart = true) { RpiStatusRepository(mqtt = get(), reader = get()) }
     single { GoodNightUseCase(get(), get(), get()) }
     // Wall display (tablet on the wall).
     single { WeatherRepository(httpClient = get(), cacheFile = File(androidContext().filesDir, "forecast.json")) }

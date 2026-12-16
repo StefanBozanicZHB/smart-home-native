@@ -52,6 +52,7 @@ import zhb.company.smart_home.ui.reports.ReportsScreen
 import zhb.company.smart_home.ui.solar.SolarScreen
 import zhb.company.smart_home.ui.system.VoiceCommandsScreen
 import zhb.company.smart_home.ui.system.NodeDetailScreen
+import zhb.company.smart_home.ui.system.RpiScreen
 import zhb.company.smart_home.ui.system.SystemScreen
 import androidx.compose.foundation.layout.Column
 import zhb.company.smart_home.ui.components.ConnectionBanner
@@ -142,7 +143,8 @@ fun SmartHomeNavGraph(
     val selectedRoute = when (currentRoute) {
         Destination.HeatingSensors.route, Destination.HeatingCalibration.route,
         Destination.Reports.route, Destination.ReportDetail.route -> Destination.Heating.route
-        Destination.Notifications.route, Destination.System.route, Destination.NodeDetail.route -> Destination.Home.route
+        Destination.Notifications.route, Destination.System.route, Destination.NodeDetail.route,
+        Destination.Rpi.route -> Destination.Home.route
         Destination.IrrigationPlan.route, Destination.LightSchedules.route -> Destination.Garden.route
         else -> currentRoute
     }
@@ -269,8 +271,12 @@ fun SmartHomeNavGraph(
                         onBack = { navController.navigateUp() },
                         onOpenNode = { navController.navigate(Destination.NodeDetail.of(it)) },
                         onOpenVoice = { navController.navigate(Destination.VoiceCommands.route) },
+                        onOpenRpi = { navController.navigate(Destination.Rpi.route) { launchSingleTop = true } },
                         onSignedOut = { navController.navigateReplacing(Destination.Auth.route) },
                     )
+                }
+                composable(Destination.Rpi.route) {
+                    RpiScreen(onBack = { navController.navigateUp() })
                 }
                 composable(Destination.VoiceCommands.route) {
                     VoiceCommandsScreen(onBack = { navController.navigateUp() })
