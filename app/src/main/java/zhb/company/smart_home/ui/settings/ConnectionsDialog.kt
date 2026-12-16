@@ -42,6 +42,8 @@ import zhb.company.smart_home.data.mqtt.OfflineReason
 import zhb.company.smart_home.data.mqtt.SignalQuality
 import zhb.company.smart_home.ui.components.animatedColor
 import zhb.company.smart_home.ui.theme.AppTheme
+import androidx.compose.ui.draw.clip
+import zhb.company.smart_home.ui.components.TileShape
 
 /** Node list with status, signal and firmware; used on the system screen. */
 @Composable
@@ -64,7 +66,7 @@ internal fun ConnectionsList(state: ConnectionsState, onNodeClick: ((String) -> 
 private fun NodeStatusRow(row: NodeRow, onClick: (() -> Unit)?) {
     val openLabel = stringResource(R.string.node_detail_open, row.label)
     val clickable = if (onClick != null) Modifier.clickable(onClickLabel = openLabel, onClick = onClick) else Modifier
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().then(clickable).padding(vertical = 4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clip(TileShape).then(clickable).padding(horizontal = 8.dp, vertical = 4.dp)) {
         Column(modifier = Modifier.weight(1f)) {
             Text(row.label, style = MaterialTheme.typography.bodyMedium)
             Text(

@@ -65,6 +65,8 @@
     <string name="home_sprinklers_auto">Prskalice auto</string>
     <string name="home_sprinklers_manual">Prskalice ručno</string>
     <string name="home_sprinklers_running">Radi zona %1$d</string>
+    <string name="home_ac_on">Klima: %1$s</string>
+    <string name="home_acs_on">Klime: %1$s</string>
     <string name="home_on_now">Uključeno: %1$s</string>
     <string name="home_solar_now">Proizvodi</string>
     <string name="home_solar_export">Šalje u mrežu</string>

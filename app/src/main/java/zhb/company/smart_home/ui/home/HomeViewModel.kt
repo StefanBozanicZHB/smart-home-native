@@ -37,6 +37,10 @@ import zhb.company.smart_home.ui.system.NodeLabels
 import zhb.company.smart_home.data.solar.SolarRepository
 import zhb.company.smart_home.domain.solar.SolarPhase
 import zhb.company.smart_home.domain.solar.SolarState
+import zhb.company.smart_home.data.climate.AcRepository
+import zhb.company.smart_home.domain.climate.AcState
+import zhb.company.smart_home.domain.climate.AcUnit
+import zhb.company.smart_home.ui.house.AcUi
 
 class HomeViewModel(
     private val repository: SmartHomeRepository,
@@ -46,6 +50,7 @@ class HomeViewModel(
     private val node2: Node2Repository,
     private val node6: Node6Repository,
     private val solar: SolarRepository,
+    private val acs: AcRepository,
 ) : ViewModel() {
 
     private data class UiExtras(
@@ -66,6 +71,7 @@ class HomeViewModel(
         node6.state,
         extras,
         combine(solar.state, solar.bridgeOnline, ::solarSummary),
+        acs.states,
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         mapState(
@@ -77,6 +83,7 @@ class HomeViewModel(
             values[5] as Node6State?,
             values[6] as UiExtras,
             values[7] as SolarSummary,
+            values[8] as Map<AcUnit, AcState>,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeState())
 
@@ -89,6 +96,7 @@ class HomeViewModel(
         pool: Node6State?,
         ui: UiExtras,
         solar: SolarSummary,
+        acStates: Map<AcUnit, AcState>,
     ): HomeState {
         val connected = connection is MqttConnectionState.Connected
         val heatingSummary = heatingSummary(home, connected, heating)
@@ -96,6 +104,7 @@ class HomeViewModel(
         val sprinklerAuto = yard.config?.auto ?: yardState?.auto ?: false
         val sprinklerRunning = yardState?.run != null
         val devicesOn = Node1Devices.onLabels(yardState) + Node2Devices.onLabels(lights) + Node6Json.onLabels(pool)
+        val acsOn = AcUnit.entries.map { AcUi(it, acStates[it]) }.filter { it.on }
         return HomeState(
             connected = connected,
             alerts = alerts(home, connection, heating),
@@ -105,6 +114,7 @@ class HomeViewModel(
                     sprinklerAuto = sprinklerAuto,
                     sprinklerRunning = sprinklerRunning,
                     devicesOn = devicesOn.isNotEmpty(),
+                    acsOn = acsOn.isNotEmpty(),
                 ),
             ),
             heating = heatingSummary,
@@ -119,6 +129,7 @@ class HomeViewModel(
             sprinklerStartTime = yardState?.next?.time ?: "--:--",
             sprinklerRunningZone = yardState?.run?.zone,
             devicesOnList = devicesOn,
+            acsOn = acsOn,
             showDevicesOnDialog = ui.showDevicesOnDialog,
         )
     }

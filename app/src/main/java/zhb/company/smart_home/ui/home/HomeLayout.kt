@@ -19,6 +19,9 @@ enum class HomeSection {
     /** One line for the sprinklers while nothing outdoor is active. */
     SPRINKLERS_ROW,
 
+    /** One line naming the air conditioners that run; only while there are any. */
+    ACS_ON_ROW,
+
     /** One line naming the yard devices that are on; only while there are any. */
     DEVICES_ON_ROW,
     GOODNIGHT,
@@ -30,6 +33,7 @@ data class HomeSignals(
     val sprinklerAuto: Boolean,
     val sprinklerRunning: Boolean,
     val devicesOn: Boolean = false,
+    val acsOn: Boolean = false,
 )
 
 /**
@@ -49,7 +53,8 @@ object HomeLayout {
             add(HomeSection.SOLAR)
             if (!s.heatingMainSwitch) add(HomeSection.HEATING_ROW)
             if (!outdoorSeason) add(HomeSection.SPRINKLERS_ROW)
-            // Last but one, so that coming and going it does not move the rows above.
+            // Near the end, so that coming and going they do not move the rows above.
+            if (s.acsOn) add(HomeSection.ACS_ON_ROW)
             if (s.devicesOn) add(HomeSection.DEVICES_ON_ROW)
             add(HomeSection.GOODNIGHT)
         }

@@ -10,6 +10,7 @@ import zhb.company.smart_home.ui.home.HomeSection.HEATING_ROW
 import zhb.company.smart_home.ui.home.HomeSection.ROOM_TEMPS
 import zhb.company.smart_home.ui.home.HomeSection.SOLAR
 import zhb.company.smart_home.ui.home.HomeSection.SPRINKLERS_ROW
+import zhb.company.smart_home.ui.home.HomeSection.ACS_ON_ROW
 
 class HomeLayoutTest {
 
@@ -50,5 +51,6 @@ class HomeLayoutTest {
     @Test
     fun `devices that are on get a line above good night`() {
         assertEquals(listOf(DEVICES_ON_ROW, GOODNIGHT), HomeLayout.sections(idle.copy(devicesOn = true)).takeLast(2))
+        assertEquals(listOf(SPRINKLERS_ROW, ACS_ON_ROW, GOODNIGHT), HomeLayout.sections(idle.copy(acsOn = true)).takeLast(3))
     }
 }

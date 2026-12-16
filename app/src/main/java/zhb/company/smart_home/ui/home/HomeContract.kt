@@ -4,6 +4,7 @@ import zhb.company.smart_home.domain.heating.HeatPumpStatus
 import zhb.company.smart_home.domain.model.Reading
 import zhb.company.smart_home.ui.format.NO_VALUE
 import zhb.company.smart_home.domain.solar.SolarPhase
+import zhb.company.smart_home.ui.house.AcUi
 
 /** Something wrong right now; shown at the top of the home screen until it is resolved. */
 sealed interface HomeAlert {
@@ -69,6 +70,8 @@ data class HomeState(
 
 
     val devicesOnList: List<String> = emptyList(),
+    /** Air conditioners running now; "Laku noć" does not switch these off. */
+    val acsOn: List<AcUi> = emptyList(),
     val showDevicesOnDialog: Boolean = false,
 )
 

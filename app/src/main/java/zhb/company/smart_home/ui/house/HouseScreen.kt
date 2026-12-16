@@ -206,7 +206,7 @@ private fun AcPicker(acs: List<AcUi>, selected: AcUnit, onSelect: (AcUnit) -> Un
 
 /** What the unit does now, short enough for a third of the screen: "greje na 21°", "isključena". */
 @Composable
-private fun acStatus(ac: AcUi): String {
+internal fun acStatus(ac: AcUi): String {
     val s = ac.state ?: return stringResource(R.string.house_ac_no_data)
     val target = s.target?.toString() ?: "--"
     return when {

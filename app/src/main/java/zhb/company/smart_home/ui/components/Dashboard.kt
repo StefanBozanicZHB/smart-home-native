@@ -66,6 +66,7 @@ import zhb.company.smart_home.R
 import zhb.company.smart_home.ui.format.Durations
 import zhb.company.smart_home.ui.format.staleText
 import zhb.company.smart_home.ui.theme.AppTheme
+import androidx.compose.ui.draw.clip
 
 /*
  * Shared dashboard building blocks for every screen of the redesign. Colors come only from
@@ -251,6 +252,8 @@ fun DeviceTile(
         color = bg,
         modifier = modifier
             .semantics { stateDescription = stateText }
+            // Before clickable: the press highlight must have the tile's shape, not a square one.
+            .clip(TileShape)
             .clickable(enabled = enabled, role = Role.Switch) { onToggle(!on) },
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

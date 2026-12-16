@@ -83,6 +83,12 @@ import zhb.company.smart_home.ui.solar.GRID_IDLE_W
 import zhb.company.smart_home.ui.solar.PhaseChip
 import zhb.company.smart_home.ui.solar.energy
 import zhb.company.smart_home.ui.solar.power
+import androidx.compose.material.icons.outlined.AcUnit
+import zhb.company.smart_home.domain.climate.AcMode
+import zhb.company.smart_home.domain.climate.AcState
+import zhb.company.smart_home.domain.climate.AcUnit
+import zhb.company.smart_home.ui.house.AcUi
+import zhb.company.smart_home.ui.house.acStatus
 
 @Composable
 fun HomeScreen(
@@ -161,6 +167,11 @@ private fun HomeContent(
                         icon = Icons.Outlined.WaterDrop,
                         text = stringResource(R.string.home_sprinklers_off_row),
                         onClick = onOpenGarden,
+                    )
+                    HomeSection.ACS_ON_ROW -> CompactRow(
+                        icon = Icons.Outlined.AcUnit,
+                        text = acsOnText(state.acsOn),
+                        onClick = onOpenHouse,
                     )
                     HomeSection.DEVICES_ON_ROW -> CompactRow(
                         icon = Icons.Outlined.PowerSettingsNew,
@@ -351,6 +362,14 @@ private fun RoomTemps(state: HomeState, showOutdoor: Boolean) {
     TileGrid(columns = adaptiveColumns(tiles.size), tiles = tiles)
 }
 
+/** "Klima: Veća soba greje na 21°" / "Klime: Spavaća greje na 22°, Manja suši". */
+@Composable
+private fun acsOnText(acs: List<AcUi>): String {
+    val single = acs.size == 1
+    val parts = acs.map { (if (single) it.unit.label else it.unit.shortLabel) + " " + acStatus(it) }
+    return stringResource(if (single) R.string.home_ac_on else R.string.home_acs_on, parts.joinToString(", "))
+}
+
 /** "LED traka, pumpa bazena": every device here is in the yard, so the place is left out. */
 private fun devicesOnText(devices: List<String>): String = devices
     .map { it.removeSuffix(" (dvorište)") }
@@ -417,7 +436,7 @@ private fun DevicesOnDialog(devices: List<String>, onDismiss: () -> Unit) {
 private val PreviewWinter = HomeState(
     connected = true,
     alerts = listOf(HomeAlert.NodeOffline("Ulazna vrata", lastWill = false)),
-    sections = HomeLayout.sections(HomeSignals(true, false, false, devicesOn = true)),
+    sections = HomeLayout.sections(HomeSignals(true, false, false, devicesOn = true, acsOn = true)),
     solar = SolarSummary(SolarPhase.STANDBY, 0.0, 20.05, -6270.0),
     heating = HeatingSummary(
         online = true, mainSwitch = true, pump = true, flowTemp = "34.3",
@@ -426,16 +445,18 @@ private val PreviewWinter = HomeState(
     ),
     outdoorTemp = "3.5", groundTemp = "21.5", groundHumidity = "45", upperTemp = "22.4", upperHumidity = "40",
     devicesOnList = listOf("LED traka (dvorište)"),
+    acsOn = listOf(AcUi(AcUnit.LARGE_ROOM, AcState(true, AcMode.HEAT, 21, 20))),
 )
 
 private val PreviewSummer = HomeState(
     connected = true,
-    sections = HomeLayout.sections(HomeSignals(false, true, false, devicesOn = true)),
+    sections = HomeLayout.sections(HomeSignals(false, true, false, devicesOn = true, acsOn = true)),
     solar = SolarSummary(SolarPhase.PRODUCING, 6420.0, 38.4, 5130.0),
     heating = HeatingSummary(online = true, mainSwitch = false),
     outdoorTemp = "31.2", groundTemp = "25.1", groundHumidity = "52", upperTemp = "26.8", upperHumidity = "48",
     sprinklerAuto = true, sprinklerStartTime = "05:30",
     devicesOnList = listOf("LED traka (dvorište)", "Pumpa bazena"),
+    acsOn = listOf(AcUi(AcUnit.BEDROOM, AcState(true, AcMode.COOL, 24, 26)), AcUi(AcUnit.LARGE_ROOM, AcState(true, AcMode.DRY, 24, 26))),
 )
 
 @androidx.compose.ui.tooling.preview.Preview(name = "Home - winter", heightDp = 900)
