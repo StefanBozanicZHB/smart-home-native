@@ -73,10 +73,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
+import java.util.Locale
 import org.koin.androidx.compose.koinViewModel
 import zhb.company.smart_home.R
 import zhb.company.smart_home.data.history.HistoryPeriod
+import zhb.company.smart_home.data.history.HistorySeries
+import zhb.company.smart_home.data.history.HistorySeriesNames
 import zhb.company.smart_home.domain.heating.DayType
+import zhb.company.smart_home.domain.heating.HeatPumpMeter
 import zhb.company.smart_home.domain.heating.HeatPumpStatus
 import zhb.company.smart_home.domain.heating.Hysteresis
 import zhb.company.smart_home.domain.heating.MINUTES_PER_DAY
@@ -183,7 +188,7 @@ private fun HeatingContent(
             if (state.zones.size > 1) animatedItem("heating-4") { ZoneSelector(state, onIntent) }
             animatedItem("heating-5") { ZoneCard(state) }
         }
-        animatedItem("heating-6") { HeatPumpCard(state, onIntent, onOpenSensors) }
+        animatedItem("heating-6") { HeatPumpCard(state, onIntent, onOpenSensors, history.doc(HistoryPeriod.DAY)?.get(HistorySeriesNames.HEAT_PUMP_KWH)) }
         if (!state.loading) animatedItem("heating-7") { ScheduleCard(state, onIntent, initiallyEditing) }
         // The flow temperature is already in the heat pump card; outdoor explains how hard it works.
         animatedItem("heating-8") { StatTile(stringResource(R.string.home_outdoor), "${state.outdoorTemp}°", Modifier.fillMaxWidth(), staleSince = state.outdoorStaleSince) }
@@ -340,9 +345,9 @@ private fun RoomVsTargetRing(room: Double?, targetTenths: Int?, roomText: String
     }
 }
 
-/** Heat pump: running state, main switch, last change and the four pipes (well side, heating side). */
+/** Heat pump: main switch, last change, power and energy from its meter, and the four pipes (well side, heating side). */
 @Composable
-private fun HeatPumpCard(state: HeatingState, onIntent: (HeatingIntent) -> Unit, onOpenSensors: () -> Unit) {
+private fun HeatPumpCard(state: HeatingState, onIntent: (HeatingIntent) -> Unit, onOpenSensors: () -> Unit, energyHistory: HistorySeries?) {
     DashboardCard {
         CardHeader(Icons.Outlined.SwapVert, stringResource(R.string.heating_heat_pump)) {
             // Running or not is the status card at the top of the screen; no second chip here.
@@ -368,9 +373,36 @@ private fun HeatPumpCard(state: HeatingState, onIntent: (HeatingIntent) -> Unit,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        state.meter?.let { MeterRow(it, energyHistory) }
         PipeGrid(state.pipes)
     }
 }
+
+/** Power now and energy today from the heat pump's own electricity meter (Node 10). */
+@Composable
+private fun MeterRow(meter: HeatPumpMeter, energyHistory: HistorySeries?) {
+    // Recomputed with every new counter value, so it also moves to the next day by itself.
+    val today = HeatPumpMeter.todayKwh(meter.energyKwh, energyHistory, LocalDate.now())
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatTile(
+            stringResource(R.string.heating_meter_power),
+            meter.powerW?.let(::formatPower) ?: "--",
+            Modifier.weight(1f),
+            detail = meter.running?.takeIf { meter.meterOk == true }?.let {
+                stringResource(if (it) R.string.heating_compressor_on else R.string.heating_compressor_off)
+            },
+        )
+        StatTile(
+            stringResource(R.string.heating_meter_today),
+            today?.let { String.format(Locale.US, "%.1f kWh", it) } ?: "--",
+            Modifier.weight(1f),
+        )
+    }
+}
+
+/** "35 W", "4.85 kW". */
+private fun formatPower(w: Double): String =
+    if (w < 1000) String.format(Locale.US, "%.0f W", w) else String.format(Locale.US, "%.2f kW", w / 1000)
 
 @Composable
 private fun PipeGrid(pipes: PipeTemps) {
@@ -814,6 +846,7 @@ private val PreviewToday = HeatingState(
     nodeTime = "21:35", nodeIsWeekend = false,
     lastPumpChange = PumpChangeUi(on = true, source = "thermostat", minutesAgo = 12),
     pipes = PipeTemps(supply = "34.3"),
+    meter = HeatPumpMeter(powerW = 4850.0, energyKwh = 16372.4, meterOk = true, running = true),
     pumpStatus = HeatPumpStatus.Running(minutes = 12, demand = true, minRunLeftMinutes = null),
     nextChange = NextChangeUi("22:30", "19.5"),
     zones = listOf(ZoneUi("ground", roomTemp = "21.2", target = "21.5", roomTempValue = 21.2, targetTenths = 215, demand = true, fault = null)),

@@ -33,7 +33,7 @@ val viewModelModule = module {
     viewModel { GardenViewModel(get(), get(), get(), get()) }
     viewModel { IrrigationPlanViewModel(get(), get()) }
     viewModel { LightSchedulesViewModel(get(), get(), get()) }
-    viewModel { HeatingViewModel(get(), get()) }
+    viewModel { HeatingViewModel(get(), get(), get()) }
     viewModel { PipeSensorsViewModel(get(), get()) }
     viewModel { PipeCalibrationViewModel(get()) }
     viewModel { HouseViewModel(get(), get()) }

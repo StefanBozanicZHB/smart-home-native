@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import zhb.company.smart_home.data.node.CommandOutcome
+import zhb.company.smart_home.data.heating.Node10Repository
 import zhb.company.smart_home.data.heating.Node5Repository
 import zhb.company.smart_home.data.heating.Node5Snapshot
 import zhb.company.smart_home.data.mqtt.MqttConnectionState
@@ -17,6 +18,7 @@ import zhb.company.smart_home.data.mqtt.NodeStatus
 import zhb.company.smart_home.data.mqtt.SmartHomeRepository
 import zhb.company.smart_home.domain.model.Reading
 import zhb.company.smart_home.domain.heating.DayType
+import zhb.company.smart_home.domain.heating.HeatPumpMeter
 import zhb.company.smart_home.domain.heating.HeatPumpStatus
 import zhb.company.smart_home.domain.heating.Hysteresis
 import zhb.company.smart_home.domain.heating.ScheduleRules
@@ -31,6 +33,7 @@ import zhb.company.smart_home.domain.model.SmartHomeState
 class HeatingViewModel(
     private val repository: SmartHomeRepository,
     private val node5: Node5Repository,
+    node10: Node10Repository,
 ) : ViewModel() {
 
     private data class DraftKey(val nodeId: String, val zone: String, val day: DayType)
@@ -60,12 +63,13 @@ class HeatingViewModel(
         repository.state,
         repository.connectionState,
         node5.snapshot,
+        node10.meter,
         extras,
-    ) { home, connection, snapshot, ui ->
-        mapState(home, connection is MqttConnectionState.Connected, snapshot, ui)
+    ) { home, connection, snapshot, meter, ui ->
+        mapState(home, connection is MqttConnectionState.Connected, snapshot, meter, ui)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HeatingState())
 
-    private fun mapState(home: SmartHomeState, connected: Boolean, snapshot: Node5Snapshot, ui: UiExtras): HeatingState {
+    private fun mapState(home: SmartHomeState, connected: Boolean, snapshot: Node5Snapshot, meter: HeatPumpMeter?, ui: UiExtras): HeatingState {
         val config = snapshot.config
         val live = snapshot.live
         val limits = config?.limits ?: HeatingState().limits
@@ -101,6 +105,10 @@ class HeatingViewModel(
                     ret = p.ret?.let(Readings::temperature),
                 )
             } ?: PipeTemps(),
+            // The last retained values say nothing while the node or the connection is down.
+            meter = meter?.let { m ->
+                if (connected && home.nodeStatus(Node10Repository.NODE_ID) != NodeStatus.OFFLINE) m else HeatPumpMeter()
+            },
             nextChange = nextChange(snapshot, zone),
             nodeTime = live?.time,
             nodeIsWeekend = live?.weekend,

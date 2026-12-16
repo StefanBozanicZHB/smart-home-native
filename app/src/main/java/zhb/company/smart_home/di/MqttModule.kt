@@ -6,6 +6,7 @@ import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import zhb.company.smart_home.data.heating.Node10Repository
 import zhb.company.smart_home.data.heating.Node5Repository
 import zhb.company.smart_home.data.local.AppPreferences
 import zhb.company.smart_home.data.mqtt.ConnectionLifecycle
@@ -84,6 +85,7 @@ val mqttModule = module {
     single(createdAtStart = true) { AcRepository(mqtt = get()) }
     // Yard gates (TMT bridge on the RPi, through the TMT Chow cloud).
     single(createdAtStart = true) { GateRepository(mqtt = get()) }
+    single(createdAtStart = true) { Node10Repository(mqtt = get()) }
     single(createdAtStart = true) { SolarRepository(mqtt = get()) }
     single { GoodNightUseCase(get(), get(), get()) }
     // Wall display (tablet on the wall).

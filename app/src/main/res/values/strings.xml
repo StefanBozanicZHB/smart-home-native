@@ -272,6 +272,10 @@
     <string name="heating_settings_title">Podešavanja grejanja</string>
     <string name="heating_pick_time">Izaberite vreme</string>
     <string name="heating_heat_pump">Toplotna pumpa</string>
+    <string name="heating_meter_power">Snaga sada</string>
+    <string name="heating_meter_today">Potrošeno danas</string>
+    <string name="heating_compressor_on">kompresor radi</string>
+    <string name="heating_compressor_off">kompresor ne radi</string>
     <string name="heating_main_switch">Glavni prekidač</string>
     <string name="heating_demand">Traži toplotu</string>
     <string name="heating_last_change_on">Uključena %1$s</string>

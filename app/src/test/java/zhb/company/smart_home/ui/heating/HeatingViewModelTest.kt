@@ -16,6 +16,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import zhb.company.smart_home.data.heating.Node10Repository
 import zhb.company.smart_home.data.heating.Node5Repository
 import zhb.company.smart_home.data.mqtt.FakeMqttConnector
 import zhb.company.smart_home.data.mqtt.SmartHomeRepository
@@ -42,7 +43,8 @@ class HeatingViewModelTest {
         )
         private var ids = 0
         val node5 = Node5Repository(mqtt, scope.backgroundScope, newId = { "id-${++ids}" })
-        val vm = HeatingViewModel(mqtt, node5)
+        val node10 = Node10Repository(mqtt)
+        val vm = HeatingViewModel(mqtt, node5, node10)
 
         fun deliver(topic: String, payload: String) = mqtt.handleMessage("bozaSub/kuca/node5/$topic", payload, retained = false)
     }
@@ -54,6 +56,25 @@ class HeatingViewModelTest {
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `the meter appears once node10 is heard and shows nothing while it is offline`() = runTest {
+        val f = fixture()
+        f.mqtt.connect("token")
+        f.deliver("config", config)
+        runCurrent()
+        assertNull(f.vm.state.value.meter)
+
+        fun node10(topic: String, payload: String) = f.mqtt.handleMessage("bozaSub/kuca/node10/$topic", payload, retained = true)
+        node10("status", "online")
+        node10("power", "4850")
+        runCurrent()
+        assertEquals(4850.0, f.vm.state.value.meter?.powerW)
+
+        node10("status", "offline")
+        runCurrent()
+        assertNull("last retained power is not current", f.vm.state.value.meter?.powerW)
+    }
 
     @Test
     fun `saving the weekend does not flag the workday draft as changed on the node`() = runTest {

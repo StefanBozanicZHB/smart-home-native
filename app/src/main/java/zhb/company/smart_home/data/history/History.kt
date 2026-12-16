@@ -53,12 +53,15 @@ object HistorySeriesNames {
     const val SOLAR_IMPORT_KWH = "solar_import_kwh"
     const val SOLAR_EXPORT_KWH = "solar_export_kwh"
     const val SOLAR_USED_KWH = "solar_used_kwh"
+    /** Heat pump meter (Node 10): kWh since midnight; the day document also has the midnight counter. */
+    const val HEAT_PUMP_KWH = "hp_kwh"
 }
 
 /**
  * One series. [avg]: mean per point (for `bool` the share of time on, 0..1; for `seen` the share
  * of logged time the node was heard). [min]/[max] for measurements and [onHours] for `bool`, in
- * the week and month documents only.
+ * the week and month documents only. [base]: for a total counter (`hp_kwh`, day document) its
+ * value in kWh at the start of [baseDay].
  */
 data class HistorySeries(
     val unit: String,
@@ -67,6 +70,8 @@ data class HistorySeries(
     val min: List<Float?>? = null,
     val max: List<Float?>? = null,
     val onHours: List<Float?>? = null,
+    val base: Double? = null,
+    val baseDay: LocalDate? = null,
 ) {
     val hasData: Boolean get() = avg.any { it != null }
 }
@@ -116,6 +121,8 @@ object HistoryParser {
                 min = list("min"),
                 max = list("max"),
                 onHours = list("on_h"),
+                base = s.string("base")?.toDoubleOrNull(),
+                baseDay = s.string("base_day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
             )
         }.toMap()
         return HistoryDoc(period, times, endMs, series, obj.long("updated_ms"))
