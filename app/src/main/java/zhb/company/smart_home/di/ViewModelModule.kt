@@ -22,6 +22,7 @@ import zhb.company.smart_home.ui.reports.ReportDetailViewModel
 import zhb.company.smart_home.ui.reports.ReportsViewModel
 import zhb.company.smart_home.ui.settings.ConnectionsViewModel
 import zhb.company.smart_home.ui.settings.SettingsViewModel
+import zhb.company.smart_home.ui.solar.SolarViewModel
 import zhb.company.smart_home.ui.system.NodeDetailViewModel
 import zhb.company.smart_home.ui.wall.WallViewModel
 
@@ -37,6 +38,7 @@ val viewModelModule = module {
     viewModel { PipeCalibrationViewModel(get()) }
     viewModel { HouseViewModel(get(), get()) }
     viewModel { GatesViewModel(get()) }
+    viewModel { SolarViewModel(get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { ConnectionsViewModel(get()) }
     viewModel { params -> NodeDetailViewModel(params.get(), get()) }

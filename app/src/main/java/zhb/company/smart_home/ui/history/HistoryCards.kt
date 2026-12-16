@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.SolarPower
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.WifiTethering
@@ -620,3 +621,100 @@ private fun runText(value: Float, unit: BarUnit): String {
     }
     return if (seconds < 60) "0 min" else Durations.compact(seconds - seconds % 60)
 }
+
+/**
+ * Solar plant over time: panels, house and the part of the house covered by the panels. Day and
+ * week show the mean power per point (kW); month shows the energy of each day (kWh) from the
+ * bridge's daily counters. Without a selection the readout gives the energy of the whole period.
+ */
+@Composable
+fun SolarHistoryCard(state: HistoryState) {
+    var period by rememberSaveable { mutableStateOf(HistoryPeriod.DAY) }
+    var selected by remember(period) { mutableStateOf<Int?>(null) }
+    var hidden by rememberSaveable { mutableStateOf(setOf<String>()) }
+    val doc = state.doc(period)
+    val daily = period == HistoryPeriod.MONTH
+    val pvColor = AppTheme.status.warm
+    val houseColor = AppTheme.status.cold
+    val usedColor = AppTheme.status.active
+    val pvLabel = stringResource(R.string.solar_pv)
+    val houseLabel = stringResource(R.string.solar_house)
+    val usedLabel = stringResource(R.string.solar_used)
+    // (key, series name, label, color)
+    val wanted = if (daily) {
+        listOf(
+            SolarLine("pv", HistorySeriesNames.SOLAR_PV_KWH, pvLabel, pvColor),
+            SolarLine("house", HistorySeriesNames.SOLAR_HOUSE_KWH, houseLabel, houseColor),
+            SolarLine("used", HistorySeriesNames.SOLAR_USED_KWH, usedLabel, usedColor),
+        )
+    } else {
+        listOf(
+            SolarLine("pv", HistorySeriesNames.SOLAR_PV, pvLabel, pvColor),
+            SolarLine("house", HistorySeriesNames.SOLAR_HOUSE, houseLabel, houseColor),
+            SolarLine("used", HistorySeriesNames.SOLAR_USED, usedLabel, usedColor),
+        )
+    }
+    DashboardCard {
+        CardHeader(Icons.Outlined.SolarPower, stringResource(R.string.solar_history_title)) {
+            PeriodTabs(periodOptions(), period, { period = it })
+        }
+        val present = remember(doc, wanted) { wanted.mapNotNull { w -> doc?.get(w.series)?.takeIf { it.hasData }?.let { w to it } } }
+        if (doc == null || present.isEmpty()) {
+            HistoryPlaceholder(state.error, state.isLoading(period))
+            return@DashboardCard
+        }
+        val ticks = rememberXTicks(doc)
+        // Power in kW (the RPi sends W); daily energy stays in kWh.
+        val scale = if (daily) 1f else 0.001f
+        val lines = remember(present, hidden, scale) {
+            present.filter { it.first.key !in hidden }.map { (w, s) -> ChartLine(s.avg.map { v -> v?.times(scale) }, w.color) }
+        }
+        ToggleLegend(
+            present.map { (w, _) -> LegendToggle(w.color, w.label, w.key !in hidden) { hidden = if (w.key in hidden) hidden - w.key else hidden + w.key } },
+            modifier = Modifier.offset(x = (-8).dp),
+        )
+        val i = selected?.takeIf { it in doc.times.indices }
+        if (i != null) ChartReadout(pointLabel(doc.times[i], granularity(period)), emphasized = true)
+        LineChart(
+            lines = lines,
+            xTicks = ticks,
+            leftFormat = { if (it == it.toInt().toFloat()) "${it.toInt()}" else String.format(Locale.US, "%.1f", it) },
+            leftBounds = 0f..10_000f,
+            selected = i,
+            onSelect = { selected = it },
+            height = 160.dp,
+            description = stringResource(R.string.solar_history_title),
+        )
+        val visible = present.filter { it.first.key !in hidden }
+        if (i != null) {
+            ChartReadout(
+                visible.joinToString(" · ") { (w, s) ->
+                    w.label + " " + (s.avg.getOrNull(i)?.let { v -> if (daily) String.format(Locale.US, "%.1f kWh", v) else String.format(Locale.US, "%.2f kW", v / 1000f) } ?: "–")
+                },
+            )
+        } else {
+            // Energy of the period: daily counters add up; mean power times the length of a point.
+            val pointHours = when (period) {
+                HistoryPeriod.DAY -> 1f / 6f
+                HistoryPeriod.WEEK -> 1f
+                HistoryPeriod.MONTH -> 0f
+            }
+            ChartReadout(
+                stringResource(
+                    R.string.solar_history_total,
+                    visible.joinToString(" · ") { (w, s) ->
+                        val kwh = if (daily) s.avg.sumOf { (it ?: 0f).toDouble() } else s.avg.sumOf { (it ?: 0f).toDouble() } * pointHours / 1000.0
+                        w.label + " " + String.format(Locale.US, "%.1f kWh", kwh)
+                    },
+                ),
+            )
+        }
+        Text(
+            stringResource(if (daily) R.string.solar_history_note_month else R.string.solar_history_note_power),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private data class SolarLine(val key: String, val series: String, val label: String, val color: androidx.compose.ui.graphics.Color)

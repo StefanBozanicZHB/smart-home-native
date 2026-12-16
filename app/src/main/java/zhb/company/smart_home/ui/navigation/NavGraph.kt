@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.Grass
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.SolarPower
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -49,6 +50,7 @@ import zhb.company.smart_home.ui.mqttconnect.MqttConnectScreen
 import zhb.company.smart_home.ui.notifications.NotificationsScreen
 import zhb.company.smart_home.ui.reports.ReportDetailScreen
 import zhb.company.smart_home.ui.reports.ReportsScreen
+import zhb.company.smart_home.ui.solar.SolarScreen
 import zhb.company.smart_home.ui.system.NodeDetailScreen
 import zhb.company.smart_home.ui.system.SystemScreen
 
@@ -80,6 +82,7 @@ private val TABS = listOf(
     Tab(Destination.Heating, Icons.Outlined.LocalFireDepartment, R.string.home_tab_heating),
     Tab(Destination.Garden, Icons.Outlined.Grass, R.string.home_tab_garden),
     Tab(Destination.House, Icons.Outlined.Chair, R.string.home_tab_house),
+    Tab(Destination.Solar, Icons.Outlined.SolarPower, R.string.home_tab_solar),
     Tab(Destination.System, Icons.Outlined.Memory, R.string.home_tab_system),
 )
 
@@ -239,6 +242,9 @@ fun SmartHomeNavGraph(
             }
             composable(Destination.House.route) {
                 HouseScreen()
+            }
+            composable(Destination.Solar.route) {
+                SolarScreen()
             }
             composable(Destination.HeatingSensors.route) {
                 PipeSensorsScreen(

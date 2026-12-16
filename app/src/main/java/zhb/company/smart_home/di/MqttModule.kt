@@ -24,6 +24,7 @@ import zhb.company.smart_home.data.mqtt.BrokerCache
 import zhb.company.smart_home.data.mqtt.EncryptedBrokerCache
 import zhb.company.smart_home.data.climate.AcRepository
 import zhb.company.smart_home.data.gate.GateRepository
+import zhb.company.smart_home.data.solar.SolarRepository
 import zhb.company.smart_home.data.garden.Node1Repository
 import zhb.company.smart_home.data.garden.Node2Repository
 import zhb.company.smart_home.data.garden.Node6Repository
@@ -83,6 +84,7 @@ val mqttModule = module {
     single(createdAtStart = true) { AcRepository(mqtt = get()) }
     // Yard gates (TMT bridge on the RPi, through the TMT Chow cloud).
     single(createdAtStart = true) { GateRepository(mqtt = get()) }
+    single(createdAtStart = true) { SolarRepository(mqtt = get()) }
     single { GoodNightUseCase(get(), get(), get()) }
     // Wall display (tablet on the wall).
     single { WeatherRepository(httpClient = get(), cacheFile = File(androidContext().filesDir, "forecast.json")) }

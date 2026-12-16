@@ -41,6 +41,18 @@ object HistorySeriesNames {
     /** Air conditioner `id` (das-gree): its own sensor (°C) and the share of time it ran. */
     fun acRoom(id: String) = "ac_${id}_t"
     fun acOn(id: String) = "ac_${id}_on"
+
+    // Solar plant (das-solar): powers in W (`grid` + export, - import) and daily counters in kWh,
+    // whose month points are whole days.
+    const val SOLAR_PV = "solar_pv"
+    const val SOLAR_HOUSE = "solar_house"
+    const val SOLAR_GRID = "solar_grid"
+    const val SOLAR_USED = "solar_used"
+    const val SOLAR_PV_KWH = "solar_pv_kwh"
+    const val SOLAR_HOUSE_KWH = "solar_house_kwh"
+    const val SOLAR_IMPORT_KWH = "solar_import_kwh"
+    const val SOLAR_EXPORT_KWH = "solar_export_kwh"
+    const val SOLAR_USED_KWH = "solar_used_kwh"
 }
 
 /**
