@@ -421,6 +421,13 @@
     <string name="house_ac_colder">Hladnije</string>
     <string name="house_ac_warmer">Toplije</string>
     <string name="house_ac_offline">klima ne odgovara</string>
+    <string name="house_ac_status_offline">ne odgovara</string>
+    <string name="house_ac_status_off">isključena</string>
+    <string name="house_ac_status_heat">greje na %1$s°</string>
+    <string name="house_ac_status_cool">hladi na %1$s°</string>
+    <string name="house_ac_status_auto">auto na %1$s°</string>
+    <string name="house_ac_status_dry">suši</string>
+    <string name="house_ac_status_fan">ventilator</string>
     <string name="house_ac_no_data">nema podataka</string>
     <string name="house_ac_mode_heat">Grejanje</string>
     <string name="house_ac_mode_cool">Hlađenje</string>

@@ -52,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -79,6 +78,32 @@ import zhb.company.smart_home.ui.history.ClimateHistoryCard
 import zhb.company.smart_home.ui.history.HistoryAutoLoad
 import zhb.company.smart_home.ui.history.HistoryState
 import zhb.company.smart_home.ui.history.HistoryViewModel
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import zhb.company.smart_home.ui.components.TileShape
+import zhb.company.smart_home.ui.components.animatedColor
+import zhb.company.smart_home.ui.components.staleValueColor
+import zhb.company.smart_home.ui.theme.AppTheme
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import zhb.company.smart_home.ui.components.AnimatedNumber
+import zhb.company.smart_home.ui.components.AnimatedText
+import zhb.company.smart_home.ui.components.Motion
 
 @Composable
 fun HouseScreen(viewModel: HouseViewModel = koinViewModel(), historyViewModel: HistoryViewModel = koinViewModel()) {
@@ -115,7 +140,8 @@ private fun HouseContent(state: HouseState, onIntent: (HouseIntent) -> Unit = {}
         item { RoomCard(Icons.Outlined.Chair, stringResource(R.string.home_room_upper), state.upper) }
         item { ClimateHistoryCard(history) }
         item { SectionLabel(stringResource(R.string.house_ac_section)) }
-        state.acs.forEach { ac -> item(key = ac.unit.id) { AcCard(ac, onIntent) } }
+        item { AcPicker(state.acs, state.selectedAc) { onIntent(HouseIntent.SelectAc(it)) } }
+        state.acs.firstOrNull { it.unit == state.selectedAc }?.let { ac -> item(key = "ac") { AcCard(ac, onIntent) } }
         item { AcHistoryCard(history) }
     }
 }
@@ -136,6 +162,67 @@ private fun RoomCard(icon: ImageVector, title: String, room: RoomUi) {
 }
 
 /**
+ * One small tile per air conditioner with its room temperature and what it does now, so a unit left
+ * running is seen without opening it. A tap only shows its controls below. A running unit is
+ * filled, the selected one outlined.
+ */
+@Composable
+private fun AcPicker(acs: List<AcUi>, selected: AcUnit, onSelect: (AcUnit) -> Unit) {
+    TileGrid(
+        columns = adaptiveColumns(3),
+        modifier = Modifier.selectableGroup(),
+        tiles = acs.map { ac ->
+            { m: Modifier ->
+                val isSelected = ac.unit == selected
+                val fg = animatedColor(if (ac.on) AppTheme.status.onActiveContainer else MaterialTheme.colorScheme.onSurface, "acTileFg")
+                Surface(
+                    selected = isSelected,
+                    onClick = { onSelect(ac.unit) },
+                    shape = TileShape,
+                    color = animatedColor(if (ac.on) AppTheme.status.activeContainer else MaterialTheme.colorScheme.surfaceContainer, "acTileBg"),
+                    border = BorderStroke(2.dp, animatedColor(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent, "acTileBorder")),
+                    modifier = m.semantics { role = Role.Tab },
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(ac.unit.shortLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        AnimatedNumber(ac.state?.roomTemperature, "${ac.roomTemperature}°") {
+                            Text(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = if (ac.online) fg else staleValueColor())
+                        }
+                        AnimatedText(acStatus(ac)) {
+                            Text(
+                                it,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (ac.known && !ac.online) AppTheme.status.danger else fg.copy(alpha = 0.75f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+/** What the unit does now, short enough for a third of the screen: "greje na 21°", "isključena". */
+@Composable
+private fun acStatus(ac: AcUi): String {
+    val s = ac.state ?: return stringResource(R.string.house_ac_no_data)
+    val target = s.target?.toString() ?: "--"
+    return when {
+        !s.online -> stringResource(R.string.house_ac_status_offline)
+        !s.power -> stringResource(R.string.house_ac_status_off)
+        else -> when (s.mode) {
+            AcMode.HEAT -> stringResource(R.string.house_ac_status_heat, target)
+            AcMode.COOL -> stringResource(R.string.house_ac_status_cool, target)
+            AcMode.DRY -> stringResource(R.string.house_ac_status_dry)
+            AcMode.FAN -> stringResource(R.string.house_ac_status_fan)
+            AcMode.AUTO, null -> stringResource(R.string.house_ac_status_auto, target)
+        }
+    }
+}
+
+/**
  * One air conditioner: its own room reading, on/off, the set temperature and the mode; "Više
  * opcija" opens the rest the Gree+ app has (fan, louvers, switches). The timer is not here: it
  * lives in Gree's cloud, not in the unit.
@@ -148,16 +235,24 @@ private fun AcCard(ac: AcUi, onIntent: (HouseIntent) -> Unit) {
     var expanded by rememberSaveable(ac.unit) { mutableStateOf(false) }
     DashboardCard {
         CardHeader(Icons.Outlined.AcUnit, ac.unit.label) {
-            when {
-                !ac.known -> StatusChip(stringResource(R.string.house_ac_no_data), Tone.NEUTRAL)
-                !ac.online -> StatusChip(stringResource(R.string.house_ac_offline), Tone.DANGER)
-                s?.power == true -> StatusChip(stringResource(modeLabel(s.mode ?: AcMode.AUTO)), Tone.ACTIVE)
+            val chip = when {
+                !ac.known -> stringResource(R.string.house_ac_no_data) to Tone.NEUTRAL
+                !ac.online -> stringResource(R.string.house_ac_offline) to Tone.DANGER
+                s?.power == true -> stringResource(modeLabel(s.mode ?: AcMode.AUTO)) to Tone.ACTIVE
+                else -> null
             }
+            // Only coming and going fades here; StatusChip itself blends a new text and color.
+            AnimatedContent(
+                targetState = chip,
+                transitionSpec = { fadeIn(Motion.standard()) togetherWith fadeOut(Motion.standard(Motion.SHORT_MS)) },
+                contentKey = { it != null },
+                label = "acChip",
+            ) { shown -> if (shown != null) StatusChip(shown.first, shown.second) }
         }
         TileGrid(
             columns = 2,
             tiles = listOf(
-                { m -> StatTile(stringResource(R.string.house_ac_room), "${ac.roomTemperature}°", m, detail = stringResource(R.string.house_ac_room_detail)) },
+                { m -> StatTile(stringResource(R.string.house_ac_room), "${ac.roomTemperature}°", m, detail = stringResource(R.string.house_ac_room_detail), number = s?.roomTemperature) },
                 { m ->
                     DeviceTile(
                         Icons.Outlined.PowerSettingsNew,
@@ -179,27 +274,17 @@ private fun AcCard(ac: AcUi, onIntent: (HouseIntent) -> Unit) {
                 onClick = { target?.let { onIntent(HouseIntent.SetAcTarget(ac.unit, it - 1)) } },
                 enabled = usable && target != null && target > AcJson.TARGET_MIN,
             ) { Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.house_ac_colder)) }
-            Text(
-                target?.let { "$it°" } ?: "--",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = 64.dp),
-            )
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.widthIn(min = 64.dp)) {
+                AnimatedNumber(target, target?.let { "$it°" } ?: "--") {
+                    Text(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                }
+            }
             FilledTonalIconButton(
                 onClick = { target?.let { onIntent(HouseIntent.SetAcTarget(ac.unit, it + 1)) } },
                 enabled = usable && target != null && target < AcJson.TARGET_MAX,
             ) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.house_ac_warmer)) }
         }
-        // All five modes, as in Gree+: too long for one segmented row, so a grid of three.
-        ChoiceGroup(
-            options = MODES.map { it to stringResource(modeLabel(it)) },
-            selected = s?.mode,
-            onSelect = { mode -> mode?.let { change(AcChange(mode = it)) } },
-            enabled = usable,
-            grid = true,
-            columns = 3,
-        )
+        ModeChoice(s?.mode, usable) { change(AcChange(mode = it)) }
         TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(if (expanded) R.string.house_ac_less else R.string.house_ac_more))
             Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
@@ -208,6 +293,64 @@ private fun AcCard(ac: AcUi, onIntent: (HouseIntent) -> Unit) {
             if (s != null) AcMoreOptions(s, usable, ::change)
         }
     }
+}
+
+/**
+ * All five modes, as in Gree+, in one row: an icon with a small label. Where the labels would not
+ * fit (enlarged system font on a narrow screen) it is a grid of text tiles instead.
+ */
+@Composable
+private fun ModeChoice(selected: AcMode?, enabled: Boolean, onSelect: (AcMode) -> Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val tileWidth = (maxWidth - MODE_GAP * (MODES.size - 1)) / MODES.size
+        if (tileWidth / LocalDensity.current.fontScale < MODE_MIN_WIDTH) {
+            ChoiceGroup(
+                options = MODES.map { it to stringResource(modeLabel(it)) },
+                selected = selected,
+                onSelect = { mode -> mode?.let(onSelect) },
+                enabled = enabled,
+                grid = true,
+                columns = 3,
+            )
+            return@BoxWithConstraints
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(MODE_GAP), modifier = Modifier.fillMaxWidth().selectableGroup()) {
+            MODES.forEach { mode ->
+                val isSelected = mode == selected
+                val fg = animatedColor(if (isSelected) AppTheme.status.onActiveContainer else MaterialTheme.colorScheme.onSurface, "modeFg")
+                Surface(
+                    selected = isSelected,
+                    onClick = { onSelect(mode) },
+                    enabled = enabled,
+                    shape = TileShape,
+                    color = animatedColor(if (isSelected) AppTheme.status.activeContainer else MaterialTheme.colorScheme.surfaceContainerHighest, "modeBg"),
+                    modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    ) {
+                        Icon(modeIcon(mode), contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
+                        Text(stringResource(modeLabel(mode)), style = MaterialTheme.typography.labelSmall, letterSpacing = 0.sp, color = fg, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val MODE_GAP = 6.dp
+
+/** Room for the longest label ("Ventilator") at font scale 1. */
+private val MODE_MIN_WIDTH = 54.dp
+
+private fun modeIcon(mode: AcMode): ImageVector = when (mode) {
+    AcMode.HEAT -> Icons.Outlined.LocalFireDepartment
+    AcMode.COOL -> Icons.Outlined.AcUnit
+    AcMode.FAN -> Icons.Outlined.Air
+    AcMode.DRY -> Icons.Outlined.WaterDrop
+    AcMode.AUTO -> Icons.Outlined.Autorenew
 }
 
 @Composable
@@ -327,6 +470,7 @@ private fun modeLabel(mode: AcMode): Int = when (mode) {
 // ---- previews ------------------------------------------------------------------------------------
 
 @androidx.compose.ui.tooling.preview.Preview(name = "House", heightDp = 900)
+@androidx.compose.ui.tooling.preview.Preview(name = "House - narrow", heightDp = 900, widthDp = 360)
 @androidx.compose.ui.tooling.preview.Preview(name = "House - font 200%", heightDp = 1800, fontScale = 2f)
 @Composable
 private fun HousePreview() {
@@ -341,6 +485,7 @@ private fun HousePreview() {
                         AcUi(AcUnit.LARGE_ROOM, AcState(true, AcMode.HEAT, 21, 21, fan = AcFan.AUTO, health = true)),
                         AcUi(AcUnit.SMALL_ROOM, AcState(false, AcMode.HEAT, 24, 18, online = false)),
                     ),
+                    selectedAc = AcUnit.LARGE_ROOM,
                 ),
             )
         }

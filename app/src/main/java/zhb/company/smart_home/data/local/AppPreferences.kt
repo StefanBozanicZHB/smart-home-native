@@ -30,8 +30,14 @@ interface SessionStore {
     suspend fun clearSession()
 }
 
+/** The air conditioner last picked on the house screen ([id] of `AcUnit`). */
+interface LastAcStore {
+    suspend fun lastAc(): String?
+    suspend fun saveLastAc(id: String)
+}
+
 /** App settings, the saved sign-in session and the brokers for the door widget, in DataStore. */
-class AppPreferences(private val context: Context) : SessionStore, BrokerStore {
+class AppPreferences(private val context: Context) : SessionStore, BrokerStore, LastAcStore {
 
     private object Keys {
         val USERNAME = stringPreferencesKey("username")
@@ -45,6 +51,7 @@ class AppPreferences(private val context: Context) : SessionStore, BrokerStore {
         val QUIET_START = stringPreferencesKey("quiet_hours_start")
         val QUIET_END = stringPreferencesKey("quiet_hours_end")
         val WALL_MODE = booleanPreferencesKey("wall_mode")
+        val LAST_AC = stringPreferencesKey("last_ac")
     }
 
     val isDarkTheme: Flow<Boolean> = context.dataStore.data.map { it[Keys.DARK_THEME] ?: false }
@@ -113,6 +120,12 @@ class AppPreferences(private val context: Context) : SessionStore, BrokerStore {
 
     override suspend fun clearBrokers() {
         context.dataStore.edit { it.remove(Keys.BROKERS) }
+    }
+
+    override suspend fun lastAc(): String? = context.dataStore.data.first()[Keys.LAST_AC]
+
+    override suspend fun saveLastAc(id: String) {
+        context.dataStore.edit { it[Keys.LAST_AC] = id }
     }
 
     /** Wall display mode on this device (the tablet on the wall); off by default. */

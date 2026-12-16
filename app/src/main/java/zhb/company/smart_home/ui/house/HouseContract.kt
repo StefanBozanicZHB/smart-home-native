@@ -34,6 +34,8 @@ data class AcUi(
     val known: Boolean get() = state != null
     /** The unit answers the bridge. */
     val online: Boolean get() = state?.online == true
+    /** Running now; the last known state of a unit that does not answer does not count. */
+    val on: Boolean get() = online && state?.power == true
     /** The unit's own sensor, whole °C. */
     val roomTemperature: String get() = state?.roomTemperature?.toString() ?: NO_VALUE
 }
@@ -42,6 +44,8 @@ data class HouseState(
     val ground: RoomUi = RoomUi(),
     val upper: RoomUi = RoomUi(),
     val acs: List<AcUi> = AcUnit.entries.map { AcUi(it) },
+    /** The air conditioner whose controls are shown. */
+    val selectedAc: AcUnit = AcUnit.entries.first(),
     val message: HouseMessage? = null,
 )
 
@@ -52,6 +56,8 @@ sealed interface HouseMessage {
 }
 
 sealed interface HouseIntent {
+    /** Show the controls of this unit; sends nothing to it. */
+    data class SelectAc(val unit: AcUnit) : HouseIntent
     /** Any settings at once (power, mode, fan, louvers, switches). */
     data class ChangeAc(val unit: AcUnit, val change: AcChange) : HouseIntent
     /** The set temperature: a few taps in a row become one command. */

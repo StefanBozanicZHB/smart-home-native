@@ -135,12 +135,9 @@ fun DashboardCard(
 fun CardHeader(icon: ImageVector, title: String, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 6.dp).weight(1f),
-        )
+        Box(modifier = Modifier.padding(start = 6.dp).weight(1f)) {
+            AnimatedText(title) { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         trailing()
     }
 }
@@ -182,6 +179,7 @@ fun StatusChip(text: String, tone: Tone, modifier: Modifier = Modifier) {
 /**
  * A big number with a muted label above and an optional line below, e.g. "Napolju / 3.5° / 81 %".
  * With [staleSince] the value is grayed and the line below says since when it has not changed.
+ * With [number] (what [value] shows) a change moves up or down, see [AnimatedNumber].
  */
 @Composable
 fun StatTile(
@@ -191,12 +189,13 @@ fun StatTile(
     detail: String? = null,
     valueColor: Color = Color.Unspecified,
     staleSince: Long? = null,
+    number: Int? = null,
 ) {
     Surface(shape = TileShape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             val shownColor = if (staleSince != null) staleValueColor() else valueColor
-            AnimatedText(value) { Text(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = shownColor, maxLines = 1) }
+            AnimatedNumber(number, value) { Text(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = shownColor, maxLines = 1) }
             if (staleSince != null) {
                 Text(staleText(staleSince), style = MaterialTheme.typography.labelMedium, color = AppTheme.status.warning, maxLines = 2)
             } else if (detail != null) {

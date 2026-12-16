@@ -21,13 +21,24 @@ import zhb.company.smart_home.domain.climate.AcUnit
 import zhb.company.smart_home.domain.model.Reading
 import zhb.company.smart_home.ui.command.awaitNodeState
 import zhb.company.smart_home.ui.format.Readings
+import kotlinx.coroutines.flow.first
+import zhb.company.smart_home.data.local.LastAcStore
+import zhb.company.smart_home.domain.climate.AcState
 
 /** Room climate: ground floor (Node 4), upper floor (Node 8) and the three air conditioners upstairs. */
-class HouseViewModel(repository: SmartHomeRepository, private val acs: AcRepository) : ViewModel() {
+class HouseViewModel(
+    repository: SmartHomeRepository,
+    private val acs: AcRepository,
+    private val lastAc: LastAcStore,
+) : ViewModel() {
 
     /** What the user asked for and the bridge's state does not show yet. */
     private val requested = MutableStateFlow<Map<AcUnit, AcChange>>(emptyMap())
     private val message = MutableStateFlow<HouseMessage?>(null)
+    /** Null until the user picks a unit or [chooseFirstAc] settles on one. */
+    private val selectedAc = MutableStateFlow<AcUnit?>(null)
+    /** The user has picked a unit or used its controls. */
+    private var touched = false
     private val targetJobs = mutableMapOf<AcUnit, Job>()
 
     private val rooms = repository.state.map { home ->
@@ -47,7 +58,7 @@ class HouseViewModel(repository: SmartHomeRepository, private val acs: AcReposit
         )
     }
 
-    val state: StateFlow<HouseState> = combine(rooms, acs.states, requested, message) { (ground, upper), states, asked, msg ->
+    val state: StateFlow<HouseState> = combine(rooms, acs.states, requested, message, selectedAc) { (ground, upper), states, asked, msg, selected ->
         HouseState(
             ground = ground,
             upper = upper,
@@ -55,17 +66,44 @@ class HouseViewModel(repository: SmartHomeRepository, private val acs: AcReposit
                 val change = asked[unit]
                 AcUi(unit, states[unit]?.let { s -> change?.applyTo(s) ?: s }, pending = change != null)
             },
+            selectedAc = selected ?: AcUnit.entries.first(),
             message = msg,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HouseState())
 
+    init {
+        viewModelScope.launch { chooseFirstAc() }
+    }
+
+    /**
+     * The unit shown first: one that is running, else the last one picked. It is chosen only once,
+     * so the controls never change under the user's finger when a unit is switched on or off.
+     */
+    private suspend fun chooseFirstAc() {
+        val last = lastAc.lastAc()?.let(AcUnit::byId) ?: AcUnit.entries.first()
+        fun running(states: Map<AcUnit, AcState>) = AcUnit.entries.firstOrNull { states[it]?.let { s -> s.online && s.power } == true }
+        // Until the units have reported, show the last one without settling on it.
+        if (!selectedAc.compareAndSet(null, last)) return
+        val states = acs.states.first { running(it) != null || it.size == AcUnit.entries.size }
+        if (!touched) running(states)?.let { selectedAc.value = it }
+    }
+
     fun onIntent(intent: HouseIntent) {
         when (intent) {
+            is HouseIntent.SelectAc -> {
+                touched = true
+                selectedAc.value = intent.unit
+                viewModelScope.launch { lastAc.saveLastAc(intent.unit.id) }
+            }
             is HouseIntent.ChangeAc -> if (!intent.change.isEmpty) {
+                touched = true
                 merge(intent.unit, intent.change)
                 viewModelScope.launch { run(intent.unit, intent.change) }
             }
-            is HouseIntent.SetAcTarget -> setTarget(intent.unit, intent.target.coerceIn(AcJson.TARGET_MIN, AcJson.TARGET_MAX))
+            is HouseIntent.SetAcTarget -> {
+                touched = true
+                setTarget(intent.unit, intent.target.coerceIn(AcJson.TARGET_MIN, AcJson.TARGET_MAX))
+            }
             HouseIntent.MessageShown -> message.value = null
         }
     }

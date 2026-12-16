@@ -9,10 +9,10 @@ import zhb.company.smart_home.domain.node.parseJsonObject
 import zhb.company.smart_home.domain.node.string
 
 /** The Gree air conditioners upstairs, bridged to MQTT by `das-gree` on the RPi (DAS repo, `05_eksperimenti/gree_bridge`). */
-enum class AcUnit(val id: String, val label: String) {
-    BEDROOM("spavaca", "Spavaća soba"),
-    LARGE_ROOM("veca", "Veća soba"),
-    SMALL_ROOM("manja", "Manja soba"),
+enum class AcUnit(val id: String, val label: String, val shortLabel: String) {
+    BEDROOM("spavaca", "Spavaća soba", "Spavaća"),
+    LARGE_ROOM("veca", "Veća soba", "Veća"),
+    SMALL_ROOM("manja", "Manja soba", "Manja"),
     ;
 
     companion object {

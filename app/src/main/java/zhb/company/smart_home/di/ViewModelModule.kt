@@ -25,6 +25,7 @@ import zhb.company.smart_home.ui.settings.SettingsViewModel
 import zhb.company.smart_home.ui.solar.SolarViewModel
 import zhb.company.smart_home.ui.system.NodeDetailViewModel
 import zhb.company.smart_home.ui.wall.WallViewModel
+import zhb.company.smart_home.data.local.AppPreferences
 
 val viewModelModule = module {
     viewModel { AuthViewModel(get()) }
@@ -36,7 +37,7 @@ val viewModelModule = module {
     viewModel { HeatingViewModel(get(), get(), get()) }
     viewModel { PipeSensorsViewModel(get(), get()) }
     viewModel { PipeCalibrationViewModel(get()) }
-    viewModel { HouseViewModel(get(), get()) }
+    viewModel { HouseViewModel(get(), get(), lastAc = get<AppPreferences>()) }
     viewModel { GatesViewModel(get()) }
     viewModel { SolarViewModel(get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get()) }
