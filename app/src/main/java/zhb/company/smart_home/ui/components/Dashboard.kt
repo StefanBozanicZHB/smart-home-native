@@ -104,7 +104,7 @@ fun ScreenHeader(
         }
         Column(modifier = Modifier.weight(1f).offset(x = shift)) {
             if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AnimatedNumber(subtitle) { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         }
@@ -180,7 +180,6 @@ fun StatusChip(text: String, tone: Tone, modifier: Modifier = Modifier) {
 /**
  * A big number with a muted label above and an optional line below, e.g. "Napolju / 3.5° / 81 %".
  * With [staleSince] the value is grayed and the line below says since when it has not changed.
- * With [number] (what [value] shows) a change moves up or down, see [AnimatedNumber].
  */
 @Composable
 fun StatTile(
@@ -190,17 +189,16 @@ fun StatTile(
     detail: String? = null,
     valueColor: Color = Color.Unspecified,
     staleSince: Long? = null,
-    number: Int? = null,
 ) {
     Surface(shape = TileShape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             val shownColor = if (staleSince != null) staleValueColor() else valueColor
-            AnimatedNumber(number, value) { Text(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = shownColor, maxLines = 1) }
+            AnimatedNumber(value) { Text(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = shownColor, maxLines = 1) }
             if (staleSince != null) {
                 Text(staleText(staleSince), style = MaterialTheme.typography.labelMedium, color = AppTheme.status.warning, maxLines = 2)
             } else if (detail != null) {
-                Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                AnimatedNumber(detail) { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
             }
         }
     }
@@ -210,11 +208,11 @@ fun StatTile(
 @Composable
 fun staleValueColor(): Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
 
-/** Value in the large display style used inside cards ("21.5°"); a new value cross-fades in. */
+/** Value in the large display style used inside cards ("21,5°"); a change is animated. */
 @Composable
 fun BigValue(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
     Box(modifier) {
-        AnimatedText(text) { Text(it, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = color) }
+        AnimatedNumber(text) { Text(it, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = color) }
     }
 }
 
@@ -263,7 +261,7 @@ fun DeviceTile(
                 Spacer(modifier = Modifier.weight(1f))
                 Switch(checked = on, onCheckedChange = null, enabled = enabled, modifier = Modifier.scale(0.8f))
             }
-            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            AnimatedText(label) { Text(it, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             // "gasi se za …", "čeka čvor…" come and go: the line opens instead of jumping in.
             Appearing(if (!enabled) disabledReason else detail) { second ->
                 Text(
@@ -306,14 +304,11 @@ private fun TimerButton(timer: TileTimer, deviceLabel: String, on: Boolean, enab
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)) {
                 Icon(Icons.Outlined.Timer, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
-                Text(
-                    text,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = content,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 6.dp),
-                )
+                Box(modifier = Modifier.padding(start = 6.dp)) {
+                    AnimatedNumber(text) {
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -351,7 +346,7 @@ fun ActionTile(icon: ImageVector, label: String, onClick: () -> Unit, modifier: 
             }
             Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (detail != null) {
-                Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                AnimatedNumber(detail) { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
             }
         }
     }

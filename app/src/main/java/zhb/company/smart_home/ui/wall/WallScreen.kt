@@ -103,6 +103,7 @@ import zhb.company.smart_home.domain.wall.SunTimes
 import zhb.company.smart_home.domain.wall.WeatherKind
 import zhb.company.smart_home.ui.format.NO_VALUE
 import zhb.company.smart_home.ui.format.Readings
+import zhb.company.smart_home.ui.components.AnimatedNumber
 
 /**
  * The wall display (`docs/wall_display.md`): the time first, then the forecast and the house.
@@ -205,7 +206,11 @@ private fun KeyValue(key: String, value: String, first: Boolean, valueColor: Col
     if (!first) Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(key, color = c.muted, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
-        Text(value, color = valueColor, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            AnimatedNumber(value, Alignment.CenterEnd) {
+                Text(it, color = valueColor, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
@@ -215,7 +220,7 @@ private fun Big(text: String, size: TextUnit, color: Color = LocalWallColors.cur
     // A degree sign sits up at the top of the digits, like a superscript; other units on the baseline.
     val superscript = unit == "°"
     Row(verticalAlignment = if (superscript) Alignment.Top else Alignment.Bottom) {
-        Text(text, color = color, style = TextStyle(fontFamily = if (light) CondensedLight else Condensed, fontSize = size, lineHeight = size))
+        AnimatedNumber(text) { Text(it, color = color, style = TextStyle(fontFamily = if (light) CondensedLight else Condensed, fontSize = size, lineHeight = size)) }
         if (unit != null) {
             Text(
                 unit,
@@ -687,11 +692,10 @@ private fun HeatingPanel(h: WallHeating, nowMs: Long) {
                 color = c.muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 3.dp),
             )
             Spacer(Modifier.weight(1f))
-            Text(
-                pluralStringResource(R.plurals.wall_heating_cycles, h.today.cycles, h.today.cycles) + " · " +
-                    stringResource(R.string.wall_heating_flow, h.flowTemp),
-                color = c.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp),
-            )
+            Row(Modifier.padding(bottom = 4.dp)) {
+                Text(pluralStringResource(R.plurals.wall_heating_cycles, h.today.cycles, h.today.cycles) + " · ", color = c.muted, fontSize = 13.sp)
+                AnimatedNumber(stringResource(R.string.wall_heating_flow, h.flowTemp)) { Text(it, color = c.muted, fontSize = 13.sp) }
+            }
         }
         RunStrip(h.today.runs, dayStart, nowMs, Modifier.padding(top = 10.dp).fillMaxWidth().height(20.dp).clip(RoundedCornerShape(5.dp)))
         Row(Modifier.fillMaxWidth().padding(top = 3.dp)) {

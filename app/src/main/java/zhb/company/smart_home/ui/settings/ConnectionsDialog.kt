@@ -44,6 +44,7 @@ import zhb.company.smart_home.ui.components.animatedColor
 import zhb.company.smart_home.ui.theme.AppTheme
 import androidx.compose.ui.draw.clip
 import zhb.company.smart_home.ui.components.TileShape
+import zhb.company.smart_home.ui.components.AnimatedNumber
 
 /** Node list with status, signal and firmware; used on the system screen. */
 @Composable
@@ -124,7 +125,7 @@ internal fun SignalIndicator(rssi: Int, quality: SignalQuality, live: Boolean) {
                 )
             }
         }
-        Text("$rssi dBm", style = MaterialTheme.typography.labelSmall, color = color)
+        AnimatedNumber("$rssi dBm", Alignment.Center) { Text(it, style = MaterialTheme.typography.labelSmall, color = color) }
     }
 }
 

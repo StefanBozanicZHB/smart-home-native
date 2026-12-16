@@ -64,6 +64,7 @@ import zhb.company.smart_home.ui.components.SectionLabel
 import zhb.company.smart_home.ui.components.StatusChip
 import zhb.company.smart_home.ui.components.Tone
 import zhb.company.smart_home.ui.components.animatedItem
+import zhb.company.smart_home.ui.components.AnimatedNumber
 
 /** While the screen is visible the node is asked for fresh readings this often. */
 private const val AUTO_REFRESH_MS = 10_000L
@@ -160,7 +161,7 @@ internal fun pipeName(pipe: Pipe): String = stringResource(
 private fun PipeCard(row: PipeRowUi, state: PipeSensorsState, onIntent: (PipeSensorsIntent) -> Unit) {
     DashboardCard {
         CardHeader(Icons.Outlined.Thermostat, pipeName(row.pipe)) {
-            Text(row.temperature?.let { "$it°" } ?: "—", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            AnimatedNumber(row.temperature?.let { "$it°" } ?: "—") { Text(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) }
         }
         if (row.address == null) {
             Text(stringResource(R.string.sensors_no_sensor), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -216,7 +217,7 @@ private fun BusCard(state: PipeSensorsState, onIntent: (PipeSensorsIntent) -> Un
                             if (sensor.warmest) StatusChip(stringResource(R.string.sensors_warmest), Tone.NEUTRAL)
                         }
                     }
-                    Text("${sensor.rawTemperature}°", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    AnimatedNumber("${sensor.rawTemperature}°") { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
                 }
             }
         }

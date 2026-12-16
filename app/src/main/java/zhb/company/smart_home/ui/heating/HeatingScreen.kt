@@ -89,7 +89,6 @@ import zhb.company.smart_home.domain.heating.ScheduleSegment
 import zhb.company.smart_home.domain.heating.TimeOfDay
 import zhb.company.smart_home.domain.heating.formatTenths
 import zhb.company.smart_home.ui.components.AlertBanner
-import zhb.company.smart_home.ui.components.AnimatedText
 import zhb.company.smart_home.ui.components.Appearing
 import zhb.company.smart_home.ui.components.CardHeader
 import zhb.company.smart_home.ui.components.DashboardCard
@@ -112,6 +111,7 @@ import zhb.company.smart_home.ui.theme.AppTheme
 import zhb.company.smart_home.ui.format.Numbers
 import kotlin.math.roundToInt
 import zhb.company.smart_home.ui.format.Readings
+import zhb.company.smart_home.ui.components.AnimatedNumber
 
 private const val TEMP_STEP_TENTHS = 1
 
@@ -335,9 +335,9 @@ private fun RoomVsTargetRing(room: Double?, targetTenths: Int?, roomText: String
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            AnimatedText("$roomText°") { Text(it, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold) }
+            AnimatedNumber("$roomText°", Alignment.Center) { Text(it, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold) }
             if (targetText != null) {
-                AnimatedText(stringResource(R.string.home_target, targetText)) {
+                AnimatedNumber(stringResource(R.string.home_target, targetText), Alignment.Center) {
                     Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -442,21 +442,21 @@ private fun PipeSide(
     val b = second.second?.let { (it * 10).roundToInt() }
     val delta = if (a != null && b != null) formatTenths(kotlin.math.abs(a - b)) else null
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            listOfNotNull(title, delta?.let { stringResource(R.string.heating_delta, it) }).joinToString(" · "),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        AnimatedNumber(listOfNotNull(title, delta?.let { stringResource(R.string.heating_delta, it) }).joinToString(" · ")) {
+            Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         listOf(first, second).forEach { (label, value) ->
             Surface(shape = TileShape, color = if (value != null) container else MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
                     Text(label, style = MaterialTheme.typography.labelMedium, color = if (value != null) onContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        if (value != null) "${Readings.temperature(value)}°" else "—",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (value != null) onContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    AnimatedNumber(if (value != null) "${Readings.temperature(value)}°" else "—") {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (value != null) onContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

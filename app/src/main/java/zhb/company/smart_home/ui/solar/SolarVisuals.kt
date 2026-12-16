@@ -48,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import zhb.company.smart_home.ui.theme.AppTheme
+import androidx.compose.animation.core.animateFloatAsState
+import zhb.company.smart_home.ui.components.AnimatedNumber
+import zhb.company.smart_home.ui.components.Motion
 
 /** Power below this (W) counts as no flow: the line stays gray and still. */
 private const val FLOW_IDLE_W = 20.0
@@ -166,7 +169,7 @@ private fun FlowNode(icon: ImageVector, label: String, value: String, center: Pa
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.offset(x = center.first - textWidth / 2, y = center.second + NodeSize / 2 + 4.dp).width(textWidth),
     ) {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, color = tint)
+        AnimatedNumber(value, Alignment.Center) { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, color = tint) }
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
@@ -185,6 +188,8 @@ fun SplitRing(
     modifier: Modifier = Modifier,
 ) {
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    // The split moves to a new share instead of jumping; read only while drawing.
+    val shownShare = animateFloatAsState(firstShare?.toFloat() ?: 0f, Motion.standard(Motion.LONG_MS), label = "share")
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -196,8 +201,8 @@ fun SplitRing(
                     val arcSize = Size(size.width - stroke, size.height - stroke)
                     val topLeft = Offset(inset, inset)
                     drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
-                    val share = firstShare?.toFloat()
-                    if (share != null) {
+                    if (firstShare != null) {
+                        val share = shownShare.value
                         val gap = if (share in 0.01f..0.99f) 4f else 0f
                         val a = 360f * share
                         if (a - gap > 0) drawArc(first.third, -90f + gap / 2, a - gap, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
@@ -207,7 +212,7 @@ fun SplitRing(
                 // Number and unit on two lines, so "20.80 kWh" stays inside the ring.
                 val (number, unit) = total.trim().let { t -> t.substringBeforeLast(' ', t) to t.substringAfterLast(' ', "") }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 14.dp)) {
-                    Text(number, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1)
+                    AnimatedNumber(number, Alignment.Center) { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1) }
                     if (unit.isNotEmpty()) {
                         Text(unit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
@@ -221,10 +226,10 @@ fun SplitRing(
 @Composable
 private fun SplitPart(part: Triple<String, String, Color>, share: Double?, modifier: Modifier) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier.padding(horizontal = 4.dp)) {
-        Text(part.second, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = part.third, maxLines = 1)
+        AnimatedNumber(part.second, Alignment.Center) { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = part.third, maxLines = 1) }
         Text(part.first, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2)
         if (share != null) {
-            Text("${(share * 100).roundToInt()} %", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            AnimatedNumber("${(share * 100).roundToInt()} %", Alignment.Center) { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

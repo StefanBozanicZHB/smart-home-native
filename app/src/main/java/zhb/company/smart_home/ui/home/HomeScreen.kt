@@ -77,7 +77,6 @@ import kotlin.math.abs
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import zhb.company.smart_home.domain.solar.SolarPhase
-import zhb.company.smart_home.ui.components.AnimatedText
 import zhb.company.smart_home.ui.solar.GRID_IDLE_W
 import zhb.company.smart_home.ui.solar.PhaseChip
 import zhb.company.smart_home.ui.solar.energy
@@ -95,6 +94,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
+import zhb.company.smart_home.ui.components.AnimatedNumber
 
 @Composable
 fun HomeScreen(
@@ -309,16 +309,14 @@ private fun HeatingHeroCard(heating: HeatingSummary, onOpen: () -> Unit, history
                         stringResource(R.string.home_demand).takeIf { zone.demand },
                     ).joinToString(" · ")
                     if (detail.isNotEmpty()) {
-                        Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        AnimatedNumber(detail) { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
             }
         }
-        Text(
-            stringResource(R.string.home_flow, heating.flowTemp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        AnimatedNumber(stringResource(R.string.home_flow, heating.flowTemp)) {
+            Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         RoomTrend(history)
     }
 }
@@ -416,7 +414,7 @@ private fun SolarValue(label: String, value: String, modifier: Modifier) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         // A small unit, so that three values fit side by side on a narrow phone ("38.40 kWh").
         val unit = MaterialTheme.typography.labelMedium.toSpanStyle()
-        AnimatedText(value) {
+        AnimatedNumber(value) {
             val text = buildAnnotatedString {
                 append(it.substringBeforeLast(' '))
                 if (' ' in it) withStyle(unit) { append(" " + it.substringAfterLast(' ')) }

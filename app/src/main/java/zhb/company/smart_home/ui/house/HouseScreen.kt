@@ -101,7 +101,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import zhb.company.smart_home.ui.components.AnimatedNumber
-import zhb.company.smart_home.ui.components.AnimatedText
 import zhb.company.smart_home.ui.components.Motion
 
 @Composable
@@ -185,10 +184,10 @@ private fun AcPicker(acs: List<AcUi>, selected: AcUnit, onSelect: (AcUnit) -> Un
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(ac.unit.shortLabel, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        AnimatedNumber(ac.state?.roomTemperature, "${ac.roomTemperature}°") {
+                        AnimatedNumber("${ac.roomTemperature}°") {
                             Text(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = if (ac.online) fg else staleValueColor())
                         }
-                        AnimatedText(acStatus(ac)) {
+                        AnimatedNumber(acStatus(ac)) {
                             Text(
                                 it,
                                 style = MaterialTheme.typography.labelMedium,
@@ -252,7 +251,7 @@ private fun AcCard(ac: AcUi, onIntent: (HouseIntent) -> Unit) {
         TileGrid(
             columns = 2,
             tiles = listOf(
-                { m -> StatTile(stringResource(R.string.house_ac_room), "${ac.roomTemperature}°", m, detail = stringResource(R.string.house_ac_room_detail), number = s?.roomTemperature) },
+                { m -> StatTile(stringResource(R.string.house_ac_room), "${ac.roomTemperature}°", m, detail = stringResource(R.string.house_ac_room_detail)) },
                 { m ->
                     DeviceTile(
                         Icons.Outlined.PowerSettingsNew,
@@ -281,7 +280,7 @@ private fun AcCard(ac: AcUi, onIntent: (HouseIntent) -> Unit) {
                 enabled = usable && target != null && target > AcJson.TARGET_MIN,
             ) { Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.house_ac_colder)) }
             Box(contentAlignment = Alignment.Center, modifier = Modifier.widthIn(min = 64.dp)) {
-                AnimatedNumber(target, target?.let { "$it°" } ?: "--") {
+                AnimatedNumber(target?.let { "$it°" } ?: "--") {
                     Text(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
             }
