@@ -870,14 +870,11 @@
     <string name="gate_widget_description">Dugmad koja otvaraju kapije u dvorištu, i van kuće (dva dodira)</string>
     <string name="gate_widget_close">Zatvori kapiju %1$s</string>
     <string name="gate_widget_closing">%1$s: zatvara se ✓</string>
-    <string name="gate_widget_confirm">Još jednom</string>
+    <string name="gate_widget_confirm">Potvrdi</string>
     <string name="gates_widget_name">Kapije i glas</string>
     <string name="gates_widget_description">Otvori i zatvori Dvorište i Plac (dva dodira), glasovna komanda u sredini</string>
     <string name="gates_widget_left">Dvorište</string>
     <string name="gates_widget_right">Plac</string>
-    <string name="gates_widget_voice">Glas</string>
-    <string name="gates_widget_confirm_open">Još jednom: otvori</string>
-    <string name="gates_widget_confirm_close">Još jednom: zatvori</string>
     <string name="gate_widget_action">Otvori kapiju</string>
     <string name="gate_widget_open">Otvori kapiju %1$s</string>
     <string name="gate_widget_opening">%1$s: otvara se ✓</string>

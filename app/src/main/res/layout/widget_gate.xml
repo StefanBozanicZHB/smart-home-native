@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Gate widget (widget/GateWidget.kt): one disc per gate built into the app; two taps open that
-     gate (the first arms it: amber disc, "Još jednom"). A build without gates shows the first disc
+     gate (the first arms it: amber disc, "Potvrdi"). A build without gates shows the first disc
      with a hint. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"

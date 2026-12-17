@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gates widget on Android 12+: Material You colors from the wallpaper (light). -->
+<resources>
+    <color name="gates_widget_bg">@android:color/system_neutral2_50</color>
+    <color name="gates_widget_title">@android:color/system_neutral2_700</color>
+    <color name="gates_widget_pill">@android:color/system_accent2_100</color>
+    <color name="gates_widget_on_pill">@android:color/system_accent2_900</color>
+    <color name="gates_widget_accent">@android:color/system_accent1_600</color>
+    <color name="gates_widget_on_accent">@android:color/system_accent1_0</color>
+    <color name="gates_widget_open">@android:color/system_accent1_200</color>
+    <color name="gates_widget_on_open">@android:color/system_accent1_900</color>
+</resources>

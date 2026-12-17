@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
@@ -133,25 +134,49 @@ class GatesWidgetProvider : AppWidgetProvider(), KoinComponent {
             caption: Int, open: Int, close: Int, requestCode: Int,
         ) {
             val name = GateWidgets.name(context, gates, gateId)
-            val openAction = GateAction(gateId, GateCommand.OPEN)
-            val closeAction = GateAction(gateId, GateCommand.CLOSE)
-            setTextViewText(
-                caption,
-                when (armed) {
-                    openAction -> context.getString(R.string.gates_widget_confirm_open)
-                    closeAction -> context.getString(R.string.gates_widget_confirm_close)
-                    else -> name
-                },
+            setTextViewText(caption, name)
+            val halves = listOf(
+                Half(open, GateAction(gateId, GateCommand.OPEN), R.string.gate_do_open, R.string.gate_widget_open,
+                    R.drawable.widget_gates_seg_open, R.drawable.widget_gates_seg_open_armed, R.color.gates_widget_on_open),
+                Half(close, GateAction(gateId, GateCommand.CLOSE), R.string.gate_do_close, R.string.gate_widget_close,
+                    R.drawable.widget_gates_seg_close, R.drawable.widget_gates_seg_close_armed, R.color.gates_widget_on_pill),
             )
-            for ((button, action, label) in listOf(
-                Triple(open, openAction, R.string.gate_widget_open),
-                Triple(close, closeAction, R.string.gate_widget_close),
-            )) {
-                setInt(button, "setBackgroundResource", if (action == armed) R.drawable.widget_gate_armed_background else R.drawable.widget_door_background)
-                setOnClickPendingIntent(button, GateWidgets.tapIntent(context, requestCode + action.command.ordinal, action))
-                setContentDescription(button, context.getString(label, name))
+            for (h in halves) {
+                val isArmed = h.action == armed
+                val ink = if (isArmed) R.color.gates_widget_on_armed else h.ink
+                setInt(h.root, "setBackgroundResource", if (isArmed) h.armedBackground else h.background)
+                setTextViewText(h.text, context.getString(if (isArmed) R.string.gate_widget_confirm else h.label))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    // Resolved by the launcher when it draws, so light and dark (and wallpaper) colors follow the phone.
+                    setColorStateList(h.text, "setTextColor", ink)
+                    setColorStateList(h.icon, "setImageTintList", ink)
+                } else {
+                    setTextColor(h.text, context.getColor(ink))
+                    setInt(h.icon, "setColorFilter", context.getColor(ink))
+                }
+                setOnClickPendingIntent(h.root, GateWidgets.tapIntent(context, requestCode + h.action.command.ordinal, h.action))
+                setContentDescription(h.root, context.getString(h.description, name))
             }
         }
+
+        /** One half of a gate's split button (the layout names its views `<root>_icon` and `<root>_text`). */
+        private class Half(
+            val root: Int, val action: GateAction, val label: Int, val description: Int,
+            val background: Int, val armedBackground: Int, val ink: Int,
+        ) {
+            val icon = ICONS.getValue(root)
+            val text = TEXTS.getValue(root)
+        }
+
+        private val ICONS = mapOf(
+            R.id.gates_left_open to R.id.gates_left_open_icon, R.id.gates_left_close to R.id.gates_left_close_icon,
+            R.id.gates_right_open to R.id.gates_right_open_icon, R.id.gates_right_close to R.id.gates_right_close_icon,
+        )
+
+        private val TEXTS = mapOf(
+            R.id.gates_left_open to R.id.gates_left_open_text, R.id.gates_left_close to R.id.gates_left_close_text,
+            R.id.gates_right_open to R.id.gates_right_open_text, R.id.gates_right_close to R.id.gates_right_close_text,
+        )
     }
 }
 

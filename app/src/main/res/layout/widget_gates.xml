@@ -1,56 +1,102 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Gates and voice, 4x1 (widget/GatesWidget.kt): open and close for one gate on the left, the voice
-     command in the middle, open and close for the other gate on the right. A gate button needs two
-     taps: the first arms it (amber, the caption asks for the second tap), the second sends. -->
+<!-- Gates and voice, 4x1 (widget/GatesWidget.kt), Material You, without a card: per gate its name
+     and one split button (open in the accent color on the left, close in a neutral color on the
+     right; each with its padlock above the word), the voice button in the middle. Wallpaper colors on Android 12+. A gate half needs two
+     taps: the first arms it (amber, "Potvrdi"), the second sends. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/gates_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:gravity="center"
-    android:orientation="horizontal">
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp">
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="2"
-        android:gravity="center_horizontal"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
         android:orientation="vertical">
+
         <TextView
             android:id="@+id/gates_left_caption"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="2dp"
+            android:layout_marginBottom="3dp"
+            android:gravity="center"
             android:maxLines="1"
             android:ellipsize="end"
             android:shadowColor="#99000000"
             android:shadowRadius="3"
+            android:text="@string/gates_widget_left"
             android:textColor="#FFFFFFFF"
-            android:textSize="12sp"
-            android:text="@string/gates_widget_left" />
+            android:textSize="13sp"
+            android:fontFamily="sans-serif-medium" />
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
-            <ImageView
+            <LinearLayout
                 android:id="@+id/gates_left_open"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="3dp"
-                android:layout_marginEnd="3dp"
-                android:background="@drawable/widget_door_background"
-                android:padding="11dp"
-                android:src="@drawable/widget_gate_open_icon"
-                android:contentDescription="@string/gate_do_open" />
-            <ImageView
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/widget_gates_seg_open"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/gates_left_open_icon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginBottom="1dp"
+                    android:src="@drawable/ic_gate_open_widget"
+                    android:tint="@color/gates_widget_on_open"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:id="@+id/gates_left_open_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="@string/gate_do_open"
+                    android:textColor="@color/gates_widget_on_open"
+                    android:textSize="13sp"
+                    android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/gates_left_close"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="3dp"
-                android:layout_marginEnd="3dp"
-                android:background="@drawable/widget_door_background"
-                android:padding="11dp"
-                android:src="@drawable/widget_gate_close_icon"
-                android:contentDescription="@string/gate_do_close" />
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:layout_marginStart="0dp"
+                android:background="@drawable/widget_gates_seg_close"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/gates_left_close_icon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginBottom="1dp"
+                    android:src="@drawable/ic_gate_close_widget"
+                    android:tint="@color/gates_widget_on_pill"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:id="@+id/gates_left_close_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="@string/gate_do_close"
+                    android:textColor="@color/gates_widget_on_pill"
+                    android:textSize="13sp"
+                    android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 
@@ -58,74 +104,112 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:gravity="center_horizontal"
+        android:gravity="center"
         android:orientation="vertical">
-        <TextView
-            android:id="@+id/gates_voice_caption"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="2dp"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:shadowColor="#99000000"
-            android:shadowRadius="3"
-            android:textColor="#FFFFFFFF"
-            android:textSize="12sp"
-            android:text="@string/gates_widget_voice" />
 
-        <ImageView
+        <FrameLayout
             android:id="@+id/gates_voice"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@drawable/widget_door_background"
-            android:padding="11dp"
-            android:src="@drawable/widget_radio_voice_icon"
-            android:contentDescription="@string/radio_voice_name" />
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/widget_gates_mic"
+            android:contentDescription="@string/radio_voice_name">
+
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_mic_widget"
+                android:tint="@color/gates_widget_on_accent"
+                android:importantForAccessibility="no" />
+        </FrameLayout>
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="2"
-        android:gravity="center_horizontal"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
         android:orientation="vertical">
+
         <TextView
             android:id="@+id/gates_right_caption"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="2dp"
+            android:layout_marginBottom="3dp"
+            android:gravity="center"
             android:maxLines="1"
             android:ellipsize="end"
             android:shadowColor="#99000000"
             android:shadowRadius="3"
+            android:text="@string/gates_widget_right"
             android:textColor="#FFFFFFFF"
-            android:textSize="12sp"
-            android:text="@string/gates_widget_right" />
+            android:textSize="13sp"
+            android:fontFamily="sans-serif-medium" />
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
-            <ImageView
+            <LinearLayout
                 android:id="@+id/gates_right_open"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="3dp"
-                android:layout_marginEnd="3dp"
-                android:background="@drawable/widget_door_background"
-                android:padding="11dp"
-                android:src="@drawable/widget_gate_open_icon"
-                android:contentDescription="@string/gate_do_open" />
-            <ImageView
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="2dp"
+                android:background="@drawable/widget_gates_seg_open"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/gates_right_open_icon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginBottom="1dp"
+                    android:src="@drawable/ic_gate_open_widget"
+                    android:tint="@color/gates_widget_on_open"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:id="@+id/gates_right_open_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="@string/gate_do_open"
+                    android:textColor="@color/gates_widget_on_open"
+                    android:textSize="13sp"
+                    android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/gates_right_close"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="3dp"
-                android:layout_marginEnd="3dp"
-                android:background="@drawable/widget_door_background"
-                android:padding="11dp"
-                android:src="@drawable/widget_gate_close_icon"
-                android:contentDescription="@string/gate_do_close" />
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:layout_marginStart="0dp"
+                android:background="@drawable/widget_gates_seg_close"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:id="@+id/gates_right_close_icon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginBottom="1dp"
+                    android:src="@drawable/ic_gate_close_widget"
+                    android:tint="@color/gates_widget_on_pill"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:id="@+id/gates_right_close_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:text="@string/gate_do_close"
+                    android:textColor="@color/gates_widget_on_pill"
+                    android:textSize="13sp"
+                    android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

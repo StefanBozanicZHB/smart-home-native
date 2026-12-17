@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gates widget, light theme, before Android 12 (no wallpaper colors). The armed button is amber in every theme. -->
+<resources>
+    <color name="gates_widget_bg">#F2F0F5F2</color>
+    <color name="gates_widget_title">#3F4945</color>
+    <color name="gates_widget_pill">#CDE8DD</color>
+    <color name="gates_widget_on_pill">#0E3B2E</color>
+    <color name="gates_widget_accent">#1E8A6E</color>
+    <color name="gates_widget_on_accent">#FFFFFF</color>
+    <color name="gates_widget_armed">#F2A93B</color>
+    <color name="gates_widget_on_armed">#2B1700</color>
+    <color name="gates_widget_open">#BDEBD9</color>
+    <color name="gates_widget_on_open">#00382A</color>
+</resources>
