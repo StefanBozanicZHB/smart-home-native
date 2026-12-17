@@ -71,7 +71,40 @@ data class HeatPumpMeter(
          * Compressor run time and starts since local midnight of [today], from the day document
          * (10-minute points, so up to ~20 min behind). Null without compressor data today.
          */
-        fun today(day: HistoryDoc?, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): CompressorToday? {
+        fun today(day: HistoryDoc?, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): CompressorToday? = historyToday(day, today, zone)
+
+        /**
+         * [today] plus what the history has not caught up with yet: the part of the node's current
+         * or last run (`node10/run`) after the end of the day document, and its start if it came
+         * after that end. Only that one run is known live; earlier runs since the end of the document
+         * appear with the next history update (every 10 min).
+         */
+        fun today(meter: HeatPumpMeter?, day: HistoryDoc?, today: LocalDate, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): CompressorToday? {
+            val base = historyToday(day, today, zone)
+            val run = meter?.lastRun ?: return base
+            val ago = meter.minutesSinceLastRun ?: return base
+            if (meter.meterOk != true) return base
+            val eventMs = nowMs - ago * 60_000
+            val (startMs, endMs) = if (run.running) {
+                if (meter.running != true) return base
+                eventMs to nowMs
+            } else {
+                val s = run.runSeconds ?: return base
+                eventMs - s * 1000 to eventMs
+            }
+            val midnight = today.atStartOfDay(zone).toInstant().toEpochMilli()
+            val from = maxOf(day?.endMs ?: midnight, midnight)
+            val extraMin = ((endMs - maxOf(startMs, from)).coerceAtLeast(0) / 60_000).toInt()
+            val extraStart = if (startMs >= from) 1 else 0
+            if (extraMin == 0 && extraStart == 0) return base
+            if (base == null && startMs < midnight && endMs < midnight) return null
+            return CompressorToday(
+                runMinutes = (base?.runMinutes ?: 0) + extraMin,
+                starts = (base?.starts ?: if (base == null) 0 else null)?.plus(extraStart),
+            )
+        }
+
+        private fun historyToday(day: HistoryDoc?, today: LocalDate, zone: ZoneId): CompressorToday? {
             day ?: return null
             val run = day[HistorySeriesNames.HEAT_PUMP_RUN] ?: return null
             val starts = day[HistorySeriesNames.HEAT_PUMP_STARTS]

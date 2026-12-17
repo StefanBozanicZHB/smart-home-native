@@ -391,7 +391,8 @@ private fun MeterRow(meter: HeatPumpMeter, dayHistory: HistoryDoc?) {
     // Recomputed with every new counter value, so it also moves to the next day by itself.
     val date = LocalDate.now()
     val today = HeatPumpMeter.todayKwh(meter.energyKwh, dayHistory?.get(HistorySeriesNames.HEAT_PUMP_KWH), date)
-    val compressorToday = remember(dayHistory, date) { HeatPumpMeter.today(dayHistory, date) }
+    // History (every 10 min) plus the run in progress; recomposed with every reading (10 s).
+    val compressorToday = HeatPumpMeter.today(meter, dayHistory, date, System.currentTimeMillis())
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         StatTile(
             stringResource(R.string.heating_meter_power),

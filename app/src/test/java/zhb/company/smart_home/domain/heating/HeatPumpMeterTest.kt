@@ -60,6 +60,33 @@ class HeatPumpMeterTest {
     }
 
     @Test
+    fun `today adds the run the history has not caught up with`() {
+        val zone = java.time.ZoneId.of("Europe/Belgrade")
+        val midnight = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        // history: 00:00-00:20, compressor ran 15 min, 1 start
+        val times = (0 until 2).map { midnight + it * 600_000L }
+        val doc = zhb.company.smart_home.data.history.HistoryDoc(
+            HistoryPeriod.DAY, times, times.last() + 600_000L,
+            mapOf(
+                "hp_run" to zhb.company.smart_home.data.history.HistorySeries("bool", "", listOf(1f, 0.5f)),
+                "hp_starts" to zhb.company.smart_home.data.history.HistorySeries("count", "", listOf(1f, 0f)),
+            ),
+            null,
+        )
+        val now = midnight + 40 * 60_000L
+        // started at 00:30 (10 min ago), still running: +10 min, +1 start
+        val running = HeatPumpMeter(meterOk = true, running = true, uptime = 1000, lastRun = CompressorRun(true, 400, null, null))
+        assertEquals(CompressorToday(25, 2), HeatPumpMeter.today(running, doc, day, now, zone))
+        // a run 00:15-00:35 that ended 5 min ago: only the 15 min after the history (00:20), no new start
+        val stopped = HeatPumpMeter(meterOk = true, running = false, uptime = 1000, lastRun = CompressorRun(false, 700, 1200, 1500))
+        assertEquals(CompressorToday(30, 1), HeatPumpMeter.today(stopped, doc, day, now, zone))
+        // no history yet today
+        assertEquals(CompressorToday(10, 1), HeatPumpMeter.today(running, null, day, now, zone))
+        // meter not answering: history only
+        assertEquals(CompressorToday(15, 1), HeatPumpMeter.today(running.copy(meterOk = false), doc, day, now, zone))
+    }
+
+    @Test
     fun `energy today is the live counter minus its midnight value`() {
         assertEquals(12.15, HeatPumpMeter.todayKwh(16322.4, series, day)!!, 1e-6)
         assertNull("midnight value of yesterday", HeatPumpMeter.todayKwh(16322.4, series, day.plusDays(1)))
