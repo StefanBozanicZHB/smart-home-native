@@ -51,6 +51,8 @@ import zhb.company.smart_home.ui.reports.ReportDetailScreen
 import zhb.company.smart_home.ui.reports.ReportsScreen
 import zhb.company.smart_home.ui.solar.SolarScreen
 import zhb.company.smart_home.ui.system.VoiceCommandsScreen
+import zhb.company.smart_home.ui.settings.DoorKeyScreen
+import zhb.company.smart_home.ui.settings.SettingsScreen
 import zhb.company.smart_home.ui.system.NodeDetailScreen
 import zhb.company.smart_home.ui.system.RpiScreen
 import zhb.company.smart_home.ui.system.SystemScreen
@@ -271,12 +273,20 @@ fun SmartHomeNavGraph(
                         onBack = { navController.navigateUp() },
                         onOpenNode = { navController.navigate(Destination.NodeDetail.of(it)) },
                         onOpenVoice = { navController.navigate(Destination.VoiceCommands.route) },
+                        onOpenSettings = { navController.navigate(Destination.Settings.route) },
+                        onOpenDoorKey = { navController.navigate(Destination.DoorKey.route) },
                         onOpenRpi = { navController.navigate(Destination.Rpi.route) { launchSingleTop = true } },
                         onSignedOut = { navController.navigateReplacing(Destination.Auth.route) },
                     )
                 }
                 composable(Destination.Rpi.route) {
                     RpiScreen(onBack = { navController.navigateUp() })
+                }
+                composable(Destination.Settings.route) {
+                    SettingsScreen(onBack = { navController.navigateUp() })
+                }
+                composable(Destination.DoorKey.route) {
+                    DoorKeyScreen(onBack = { navController.navigateUp() })
                 }
                 composable(Destination.VoiceCommands.route) {
                     VoiceCommandsScreen(onBack = { navController.navigateUp() })

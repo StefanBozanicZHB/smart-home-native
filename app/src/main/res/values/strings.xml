@@ -495,11 +495,24 @@
     <string name="settings_door_key_done">Telefon je uparen.</string>
     <string name="settings_door_key_cancel">Otkaži</string>
     <string name="settings_door_key_remove">Ukloni ovaj telefon</string>
+    <string name="settings_paired_phones">Upareni telefoni</string>
+    <string name="settings_paired_phones_count">Upareni telefoni (%1$d od %2$d)</string>
+    <string name="settings_paired_phones_unknown">Spisak stiže sa ulaznih vrata kad je aplikacija povezana sa kućom.</string>
+    <string name="settings_paired_phones_none">Nijedan telefon nije uparen.</string>
+    <string name="settings_paired_phone_unnamed">Telefon bez naziva</string>
+    <string name="settings_paired_phone_this">ovaj telefon · …%1$s</string>
+    <string name="settings_paired_phone_id">…%1$s</string>
+    <string name="settings_paired_phone_remove">Ukloni</string>
+    <string name="settings_paired_phone_remove_title">Ukloniti „%1$s“?</string>
+    <string name="settings_paired_phone_remove_text">Taj telefon više neće otključavati ulazna vrata. Ponovo se može upariti.</string>
+    <string name="settings_paired_phone_remove_this_text">Ovaj telefon više neće otključavati ulazna vrata, a njegov ključ se briše i ovde. Ponovo se može upariti.</string>
+    <string name="settings_paired_phone_remove_failed">Uklanjanje nije uspelo: %1$s</string>
     <string name="settings_door_key_nfc_off">NFC je isključen. Uključi ga u podešavanjima telefona.</string>
     <string name="settings_door_key_nfc_open">Otvori NFC podešavanja</string>
     <string name="settings_sign_out">Odjavi se</string>
     <string name="settings_sign_out_title">Odjava</string>
-    <string name="settings_sign_out_text">Prijava se briše sa ovog telefona: sledeći put je potrebna lozinka, a widget i potvrde iz obaveštenja ne rade dok se ponovo ne prijaviš.</string>
+    <string name="settings_sign_out_text">Prijava se briše sa ovog telefona: sledeći put je potrebna lozinka, a widgeti, kapije i potvrde iz obaveštenja ne rade dok se ponovo ne prijaviš.</string>
+    <string name="settings_sign_out_door">Telefon prestaje da bude ključ za ulazna vrata. Posle nove prijave upari ga ponovo (Sistem → Telefon kao ključ).</string>
     <string name="settings_sign_out_cancel">Otkaži</string>
 
     <!-- Connections / node status dialog -->
@@ -882,6 +895,14 @@
     <string name="gate_widget_signed_out">Prijavi se u aplikaciju da bi dugmad za kapije radila.</string>
     <string name="gate_widget_no_connection">Nema veze ni sa kućom ni sa TMT oblakom.</string>
     <string name="system_voice">Glasovne komande</string>
+    <string name="system_door_key">Telefon kao ključ</string>
+    <string name="settings_section_look">Izgled</string>
+    <string name="settings_section_notifications">Obaveštenja</string>
+    <string name="settings_section_wall">Zidni ekran</string>
+    <string name="door_key_this_phone">Ovaj telefon</string>
+    <string name="door_key_no_nfc">Ovaj telefon nema NFC emulaciju kartice, pa ne može da bude ključ. Ostale telefone sa spiska možeš ukloniti i odavde.</string>
+    <string name="system_signed_in_as">Prijavljen: %1$s</string>
+    <string name="system_app_version">Verzija aplikacije %1$s (%2$d)</string>
     <string name="voice_title">Glasovne komande</string>
     <string name="voice_how_title">Kako</string>
     <string name="voice_how">Na telefonu: widget ili pločica „Radio glasom“, pa izgovori rečenicu. Na zidnom tabletu: mikrofon na ekranu. Kvačice i redosled reči nisu bitni; dovoljno je da se čuju ključne reči.</string>

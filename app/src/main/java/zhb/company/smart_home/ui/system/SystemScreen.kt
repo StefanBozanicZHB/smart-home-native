@@ -1,5 +1,16 @@
 package zhb.company.smart_home.ui.system
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import zhb.company.smart_home.ui.settings.SettingsViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Nfc
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import zhb.company.smart_home.BuildConfig
 import zhb.company.smart_home.R
 import zhb.company.smart_home.data.mqtt.MqttConnectionState
 import zhb.company.smart_home.data.mqtt.NodeStatus
@@ -40,7 +53,6 @@ import zhb.company.smart_home.ui.settings.ConnectionsList
 import zhb.company.smart_home.ui.settings.ConnectionsState
 import zhb.company.smart_home.ui.settings.ConnectionsViewModel
 import zhb.company.smart_home.ui.settings.NodeRow
-import zhb.company.smart_home.ui.settings.SystemSettingsDialog
 import zhb.company.smart_home.data.history.HistoryPeriod
 import zhb.company.smart_home.ui.history.HistoryAutoLoad
 import zhb.company.smart_home.ui.history.HistoryState
@@ -55,11 +67,14 @@ fun SystemScreen(
     onBack: () -> Unit,
     onOpenVoice: () -> Unit = {},
     onOpenRpi: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenDoorKey: () -> Unit = {},
     onSignedOut: () -> Unit = {},
     viewModel: ConnectionsViewModel = koinViewModel(),
     rpiViewModel: RpiStatusViewModel = koinViewModel(),
     repository: SmartHomeRepository = koinInject(),
     historyViewModel: HistoryViewModel = koinViewModel(),
+    settingsViewModel: SettingsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val history by historyViewModel.state.collectAsStateWithLifecycle()
@@ -67,20 +82,44 @@ fun SystemScreen(
     val connection by repository.connectionState.collectAsStateWithLifecycle()
     RpiAutoRefresh(rpiViewModel)
     val rpi by rpiViewModel.state.collectAsStateWithLifecycle()
-    var showSettings by remember { mutableStateOf(false) }
+    val settings by settingsViewModel.state.collectAsStateWithLifecycle()
+    val doorKeyPaired by settingsViewModel.doorKeyPaired.collectAsStateWithLifecycle()
+    var confirmSignOut by remember { mutableStateOf(false) }
+    val email by settingsViewModel.email.collectAsStateWithLifecycle()
 
     SystemContent(
         state = state,
         connected = connection is MqttConnectionState.Connected,
-        onOpenSettings = { showSettings = true },
+        onOpenSettings = onOpenSettings,
+        onOpenDoorKey = onOpenDoorKey.takeUnless { settings.wallMode },
         onOpenNode = onOpenNode,
         onOpenVoice = onOpenVoice,
         onOpenRpi = onOpenRpi,
         onBack = onBack,
         history = history,
+        email = email,
+        onSignOut = { confirmSignOut = true },
         rpi = rpi,
     )
-    if (showSettings) SystemSettingsDialog(onDismiss = { showSettings = false }, onSignedOut = onSignedOut)
+    if (confirmSignOut) {
+        AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text(stringResource(R.string.settings_sign_out_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.settings_sign_out_text))
+                    if (doorKeyPaired) Text(stringResource(R.string.settings_sign_out_door))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSignOut = false
+                    settingsViewModel.signOut(onDone = onSignedOut)
+                }) { Text(stringResource(R.string.settings_sign_out), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.settings_sign_out_cancel)) } },
+        )
+    }
 }
 
 @Composable
@@ -88,11 +127,14 @@ private fun SystemContent(
     state: ConnectionsState,
     connected: Boolean,
     onOpenSettings: () -> Unit,
+    onOpenDoorKey: (() -> Unit)? = null,
     onOpenNode: (String) -> Unit = {},
     onOpenVoice: () -> Unit = {},
     onOpenRpi: () -> Unit = {},
     onBack: () -> Unit = {},
     history: HistoryState = HistoryState(),
+    email: String? = null,
+    onSignOut: () -> Unit = {},
     rpi: RpiUiState = RpiUiState(),
 ) {
     val nodes = state.nodes
@@ -112,6 +154,9 @@ private fun SystemContent(
             }
         }
         animatedItem("system-2") { CompactRow(Icons.Outlined.Settings, stringResource(R.string.system_settings), onClick = onOpenSettings) }
+        onOpenDoorKey?.let { open ->
+            animatedItem("system-door-key") { CompactRow(Icons.Outlined.Nfc, stringResource(R.string.system_door_key), onClick = open) }
+        }
         animatedItem("system-voice") { CompactRow(Icons.Outlined.Mic, stringResource(R.string.system_voice), onClick = onOpenVoice) }
         animatedItem("system-3") {
             DashboardCard {
@@ -139,6 +184,33 @@ private fun SystemContent(
         }
         // Nodes the RPi logger has no availability history for are left out by the card.
         animatedItem("system-5") { AvailabilityCard(history, nodeLabels) }
+        // Sign-out at the very bottom, away from everyday controls; it asks first.
+        animatedItem("system-sign-out") {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                OutlinedButton(
+                    onClick = onSignOut,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.settings_sign_out), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 8.dp))
+                }
+                email?.let {
+                    Text(
+                        stringResource(R.string.system_signed_in_as, it),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                Text(
+                    stringResource(R.string.system_app_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
     }
 }
 

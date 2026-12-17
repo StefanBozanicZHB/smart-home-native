@@ -12,8 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Row
@@ -24,6 +22,20 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Nfc
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Tablet
+import zhb.company.smart_home.ui.components.CardHeader
+import zhb.company.smart_home.ui.components.DashboardCard
+import zhb.company.smart_home.ui.components.ScreenHeader
+import zhb.company.smart_home.ui.components.animatedItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,44 +53,42 @@ import zhb.company.smart_home.R
 import zhb.company.smart_home.data.notifications.PushNotifications
 import zhb.company.smart_home.data.notifications.QuietHours
 
-/** System settings (opened from the system tab): theme, notifications, quiet hours. Applied right away. */
+/**
+ * Settings (from the system screen), full screen: appearance, notifications and quiet hours, wall
+ * display. Applied right away. The phone as the door key has its own screen ([DoorKeyScreen]);
+ * sign-out and the app version are at the bottom of the system screen.
+ */
 @Composable
-fun SystemSettingsDialog(onDismiss: () -> Unit, onSignedOut: () -> Unit = {}, viewModel: SettingsViewModel = koinViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = koinViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val quiet by viewModel.quietHours.collectAsStateWithLifecycle()
-    var confirmSignOut by remember { mutableStateOf(false) }
-
-    if (confirmSignOut) {
-        AlertDialog(
-            onDismissRequest = { confirmSignOut = false },
-            title = { Text(stringResource(R.string.settings_sign_out_title)) },
-            text = { Text(stringResource(R.string.settings_sign_out_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmSignOut = false
-                    viewModel.signOut(onDone = onSignedOut)
-                }) { Text(stringResource(R.string.settings_sign_out), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.settings_sign_out_cancel)) } },
-        )
-        return
-    }
-
-    AlertDialog(
-        dismissButton = { TextButton(onClick = { confirmSignOut = true }) { Text(stringResource(R.string.settings_sign_out), color = MaterialTheme.colorScheme.error) } },
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_title)) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_close)) } },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().imePadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        animatedItem("settings-header") { ScreenHeader(title = stringResource(R.string.settings_title), horizontalPadding = 0.dp, onBack = onBack) }
+        animatedItem("settings-look") {
+            DashboardCard {
+                CardHeader(Icons.Outlined.Palette, stringResource(R.string.settings_section_look))
                 SwitchRow(stringResource(R.string.settings_dark_theme), state.darkTheme) {
                     viewModel.onIntent(SettingsIntent.ToggleDarkTheme(it))
                 }
+            }
+        }
+        animatedItem("settings-notifications") {
+            DashboardCard {
+                CardHeader(Icons.Outlined.Notifications, stringResource(R.string.settings_section_notifications))
                 NotificationsSetting(
                     enabled = state.notifications,
                     onToggle = { viewModel.onIntent(SettingsIntent.ToggleNotifications(it)) },
                 )
                 if (state.notifications && !state.wallMode) quiet?.let { q -> QuietHoursSetting(q) { viewModel.onIntent(it) } }
+            }
+        }
+        animatedItem("settings-wall") {
+            DashboardCard {
+                CardHeader(Icons.Outlined.Tablet, stringResource(R.string.settings_section_wall))
                 SwitchRow(stringResource(R.string.settings_wall_mode), state.wallMode) {
                     viewModel.onIntent(SettingsIntent.ToggleWallMode(it))
                 }
@@ -87,10 +97,43 @@ fun SystemSettingsDialog(onDismiss: () -> Unit, onSignedOut: () -> Unit = {}, vi
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (!state.wallMode) DoorKeySetting(viewModel)
             }
-        },
-    )
+        }
+    }
+}
+
+/**
+ * The phone as the front door key (from the system screen): pairing this phone with Node 3, and
+ * every paired phone with "Ukloni".
+ */
+@Composable
+fun DoorKeyScreen(onBack: () -> Unit, viewModel: SettingsViewModel = koinViewModel()) {
+    val context = LocalContext.current
+    val canEmulate = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION) }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().imePadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        animatedItem("door-key-header") { ScreenHeader(title = stringResource(R.string.settings_door_key), horizontalPadding = 0.dp, onBack = onBack) }
+        animatedItem("door-key-this") {
+            DashboardCard {
+                CardHeader(Icons.Outlined.Nfc, stringResource(R.string.door_key_this_phone))
+                if (canEmulate) {
+                    DoorKeySetting(viewModel)
+                } else {
+                    Text(
+                        stringResource(R.string.door_key_no_nfc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        animatedItem("door-key-phones") {
+            DashboardCard { PairedPhonesList(viewModel) }
+        }
+    }
 }
 
 /** A label and a switch on one line, the label vertically centered on the switch. */
@@ -183,14 +226,13 @@ private fun QuietHoursSetting(quiet: QuietHours, onIntent: (SettingsIntent) -> U
 }
 
 /**
- * The phone as the front door key (Node 3, NFC). Shown only on phones with NFC card emulation.
+ * This phone as the front door key (Node 3, NFC), for phones with NFC card emulation.
  * "Upari telefon" makes a new key and opens the pairing window on the door; holding the phone to the
  * reader then hands the key over.
  */
 @Composable
 private fun DoorKeySetting(viewModel: SettingsViewModel) {
     val context = LocalContext.current
-    if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)) return
     val paired by viewModel.doorKeyPaired.collectAsStateWithLifecycle()
     val pairing by viewModel.doorKeyPairing.collectAsStateWithLifecycle()
     val nodeIssue by viewModel.doorKeyNodeIssue.collectAsStateWithLifecycle()
@@ -203,11 +245,6 @@ private fun DoorKeySetting(viewModel: SettingsViewModel) {
     val pairedName = remember(paired, pairing) { viewModel.doorKeyName() }
     var name by remember(pairedName) { mutableStateOf(pairedName ?: Build.MODEL.orEmpty()) }
 
-    Text(
-        stringResource(R.string.settings_door_key),
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(top = 16.dp),
-    )
     Text(
         when {
             paired && pairedName != null -> stringResource(R.string.settings_door_key_paired_as, pairedName)
@@ -261,5 +298,75 @@ private fun DoorKeySetting(viewModel: SettingsViewModel) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Every phone paired with the front door (Node 3 keeps at most `max`), this one marked, each with
+ * "Ukloni" behind a confirmation: for a lost or replaced phone, or an entry a reinstall left behind.
+ */
+@Composable
+private fun PairedPhonesList(viewModel: SettingsViewModel) {
+    val list by viewModel.pairedPhones.collectAsStateWithLifecycle()
+    val issue by viewModel.phoneRemoveIssue.collectAsStateWithLifecycle()
+    val thisId = remember(list) { viewModel.thisPhoneId() }
+    var confirm by remember { mutableStateOf<zhb.company.smart_home.domain.door.PairedPhone?>(null) }
+
+    val phones = list
+    CardHeader(
+        Icons.Outlined.PhoneAndroid,
+        if (phones?.max != null) stringResource(R.string.settings_paired_phones_count, phones.phones.size, phones.max)
+        else stringResource(R.string.settings_paired_phones),
+    )
+    when {
+        phones == null -> Text(
+            stringResource(R.string.settings_paired_phones_unknown),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        phones.phones.isEmpty() -> Text(
+            stringResource(R.string.settings_paired_phones_none),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        else -> phones.phones.forEach { phone ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(phone.name.ifBlank { stringResource(R.string.settings_paired_phone_unnamed) }, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (phone.id == thisId) stringResource(R.string.settings_paired_phone_this, phone.id.takeLast(4))
+                        else stringResource(R.string.settings_paired_phone_id, phone.id.takeLast(4)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = { confirm = phone }) {
+                    Text(stringResource(R.string.settings_paired_phone_remove), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+    issue?.let {
+        Text(stringResource(R.string.settings_paired_phone_remove_failed, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+    confirm?.let { phone ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(stringResource(R.string.settings_paired_phone_remove_title, phone.name.ifBlank { phone.id.takeLast(4) })) },
+            text = {
+                Text(
+                    stringResource(
+                        if (phone.id == thisId) R.string.settings_paired_phone_remove_this_text else R.string.settings_paired_phone_remove_text,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.removePairedPhone(phone.id)
+                    confirm = null
+                }) { Text(stringResource(R.string.settings_paired_phone_remove), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.settings_sign_out_cancel)) } },
+        )
     }
 }

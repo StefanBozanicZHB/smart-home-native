@@ -12,9 +12,10 @@ import zhb.company.smart_home.data.node.NodeCommandClient
 import zhb.company.smart_home.domain.door.AccessEvent
 import zhb.company.smart_home.domain.door.Node3Json
 import zhb.company.smart_home.domain.door.Node3State
+import zhb.company.smart_home.domain.door.PairedPhones
 import zhb.company.smart_home.domain.node.NodeJson
 
-data class Node3Snapshot(val state: Node3State? = null, val lastAccess: AccessEvent? = null)
+data class Node3Snapshot(val state: Node3State? = null, val lastAccess: AccessEvent? = null, val phones: PairedPhones? = null)
 
 /** Node 3 topics (`bozaSub/kuca/node3/...`). */
 object Node3Topics {
@@ -24,6 +25,7 @@ object Node3Topics {
     const val PHONES_REMOVE = "${BASE}phones/remove"
     const val STATE = "state"
     const val ACCESS = "access"
+    const val PHONES = "phones"
 }
 
 /** Front door (Node 3): lock state, last access attempt, and the open command answered on `node3/result`. */
@@ -56,6 +58,7 @@ class Node3Repository(
         when (path) {
             Node3Topics.STATE -> Node3Json.parseState(payload)?.let { s -> _snapshot.update { it.copy(state = s) } }
             Node3Topics.ACCESS -> Node3Json.parseAccess(payload)?.let { a -> _snapshot.update { it.copy(lastAccess = a) } }
+            Node3Topics.PHONES -> Node3Json.parsePhones(payload)?.let { p -> _snapshot.update { it.copy(phones = p) } }
         }
     }
 }

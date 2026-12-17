@@ -26,6 +26,12 @@ enum class AccessMethod(val key: String) {
     }
 }
 
+/** A phone paired as a door key (Node 3 keeps at most [PairedPhones.max]); never its key. */
+data class PairedPhone(val id: String, val name: String)
+
+/** Retained `node3/phones`: the paired phones, in pairing order. */
+data class PairedPhones(val phones: List<PairedPhone>, val max: Int?)
+
 /** Retained `node3/access`: the last access attempt. */
 data class AccessEvent(
     val seq: Long,
@@ -46,6 +52,19 @@ data class AccessEvent(
 }
 
 object Node3Json {
+    /** `{"rev":3,"phones":[{"id":"A1B2C3D4E5F60718","name":"Pixel 7a"}],"max":10}` */
+    fun parsePhones(payload: String): PairedPhones? = parseJsonObject(payload)?.let { o ->
+        val list = o["phones"] as? kotlinx.serialization.json.JsonArray ?: return null
+        PairedPhones(
+            phones = list.mapNotNull { e ->
+                val p = e as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+                val id = p.string("id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                PairedPhone(id.uppercase(), p.string("name").orEmpty())
+            },
+            max = o.int("max"),
+        )
+    }
+
     fun parseState(payload: String): Node3State? = parseJsonObject(payload)?.let { o ->
         Node3State(
             seq = o.long("seq") ?: return null,
