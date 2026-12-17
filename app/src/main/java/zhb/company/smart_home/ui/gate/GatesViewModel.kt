@@ -79,6 +79,7 @@ class GatesViewModel(private val repository: GateControl) : ViewModel() {
     private fun messageFor(outcome: CommandOutcome): Int? = when (outcome) {
         is CommandOutcome.Accepted -> null
         is CommandOutcome.Rejected -> when {
+            outcome.error == GateControl.SIGNED_OUT -> R.string.gate_widget_signed_out
             outcome.error.startsWith("no_ack") -> R.string.gate_msg_no_ack
             outcome.error.startsWith("gate_offline") || outcome.error.startsWith("cloud_offline") -> R.string.gate_msg_offline
             outcome.error.startsWith("ped_only_from_closed") -> R.string.gate_msg_ped_closed

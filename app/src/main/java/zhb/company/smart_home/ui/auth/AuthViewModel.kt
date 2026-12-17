@@ -16,7 +16,11 @@ import zhb.company.smart_home.data.repository.AuthRepository
  * Sign-in. With a saved session the phone's own lock (fingerprint or PIN) opens it; the password is
  * never stored or shown. Cancelling the unlock leaves the form, which needs the real password.
  */
-class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
+class AuthViewModel(
+    private val authRepository: AuthRepository,
+    /** Called once signed in (password or resumed session), e.g. to fetch the gate certificates. */
+    private val onSignedIn: () -> Unit = {},
+) : ViewModel() {
 
     private val _state = MutableStateFlow(AuthState())
     val state: StateFlow<AuthState> = _state.asStateFlow()
@@ -51,7 +55,10 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
             val stillSaved = authRepository.hasSavedSession()
             _state.update { it.copy(isLoading = false, canUnlock = stillSaved) }
             result.fold(
-                onSuccess = { _effects.send(AuthEffect.NavigateToMqttConnect) },
+                onSuccess = {
+                    onSignedIn()
+                    _effects.send(AuthEffect.NavigateToMqttConnect)
+                },
                 onFailure = { error ->
                     // A network problem keeps the session; anything else means the password is needed again.
                     val code = if (error.message == FirebaseAuthApi.NETWORK_ERROR) FirebaseAuthApi.NETWORK_ERROR else SESSION_EXPIRED
@@ -78,6 +85,7 @@ class AuthViewModel(private val authRepository: AuthRepository) : ViewModel() {
             result.fold(
                 onSuccess = {
                     _state.update { it.copy(password = "") } // not kept in memory longer than needed
+                    onSignedIn()
                     _effects.send(AuthEffect.NavigateToMqttConnect)
                 },
                 // Firebase error codes (e.g. INVALID_LOGIN_CREDENTIALS) are mapped to text by the screen.

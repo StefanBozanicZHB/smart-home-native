@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import zhb.company.smart_home.data.gate.tmt.TmtGateStore
 import zhb.company.smart_home.data.mqtt.BrokerStore
 import zhb.company.smart_home.data.notifications.QuietHours
 
@@ -37,13 +38,14 @@ interface LastAcStore {
 }
 
 /** App settings, the saved sign-in session and the brokers for the door widget, in DataStore. */
-class AppPreferences(private val context: Context) : SessionStore, BrokerStore, LastAcStore {
+class AppPreferences(private val context: Context) : SessionStore, BrokerStore, LastAcStore, TmtGateStore {
 
     private object Keys {
         val USERNAME = stringPreferencesKey("username")
         val SESSION = stringPreferencesKey("session")
         val PASSWORD = stringPreferencesKey("password")
         val BROKERS = stringPreferencesKey("brokers")
+        val TMT_GATES = stringPreferencesKey("tmt_gates")
         val DARK_THEME = booleanPreferencesKey("dark_theme")
         val NOTIFICATIONS = booleanPreferencesKey("notifications_enabled")
         val NOTIFICATION_PERMISSION_ASKED = booleanPreferencesKey("notification_permission_asked")
@@ -120,6 +122,16 @@ class AppPreferences(private val context: Context) : SessionStore, BrokerStore, 
 
     override suspend fun clearBrokers() {
         context.dataStore.edit { it.remove(Keys.BROKERS) }
+    }
+
+    override suspend fun sealedTmtGates(): String? = context.dataStore.data.first()[Keys.TMT_GATES]
+
+    override suspend fun saveSealedTmtGates(sealed: String) {
+        context.dataStore.edit { it[Keys.TMT_GATES] = sealed }
+    }
+
+    override suspend fun clearTmtGates() {
+        context.dataStore.edit { it.remove(Keys.TMT_GATES) }
     }
 
     override suspend fun lastAc(): String? = context.dataStore.data.first()[Keys.LAST_AC]

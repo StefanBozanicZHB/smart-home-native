@@ -3,7 +3,11 @@ package zhb.company.smart_home.di
 import androidx.core.app.NotificationManagerCompat
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import zhb.company.smart_home.data.gate.tmt.TmtGates
 import zhb.company.smart_home.ui.ThemeStateHolder
 import zhb.company.smart_home.ui.auth.AuthViewModel
 import zhb.company.smart_home.ui.garden.GardenViewModel
@@ -30,7 +34,11 @@ import zhb.company.smart_home.ui.wall.WallViewModel
 import zhb.company.smart_home.data.local.AppPreferences
 
 val viewModelModule = module {
-    viewModel { AuthViewModel(get()) }
+    viewModel {
+        val koin = getKoin()
+        // After a sign-in or a resumed session: the gate certificates for this user, in the background.
+        AuthViewModel(get(), onSignedIn = { koin.get<CoroutineScope>(named(APP_SCOPE)).launch { koin.get<TmtGates>().refresh() } })
+    }
     viewModel { MqttConnectViewModel(get(), get()) }
     viewModel { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { GardenViewModel(get(), get(), get(), get()) }
@@ -43,7 +51,7 @@ val viewModelModule = module {
     viewModel { DoorViewModel(get(), get()) }
     viewModel { GatesViewModel(get()) }
     viewModel { SolarViewModel(get()) }
-    viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get()) }
+    viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { ConnectionsViewModel(get()) }
     viewModel { params -> NodeDetailViewModel(params.get(), get()) }
     viewModel { RpiStatusViewModel(get(), get()) }

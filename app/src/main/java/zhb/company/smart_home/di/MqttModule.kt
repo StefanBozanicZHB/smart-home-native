@@ -14,6 +14,7 @@ import zhb.company.smart_home.data.mqtt.HiveMqConnector
 import zhb.company.smart_home.data.mqtt.MqttConnector
 import zhb.company.smart_home.data.mqtt.SmartHomeRepository
 import zhb.company.smart_home.data.notifications.NotificationInbox
+import zhb.company.smart_home.widget.GateWidgetSync
 import zhb.company.smart_home.widget.WidgetLiveSync
 import zhb.company.smart_home.widget.WidgetStore
 import zhb.company.smart_home.data.notifications.NotificationLog
@@ -24,12 +25,13 @@ import zhb.company.smart_home.data.door.Node3Repository
 import zhb.company.smart_home.data.mqtt.BrokerCache
 import zhb.company.smart_home.data.mqtt.EncryptedBrokerCache
 import zhb.company.smart_home.data.climate.AcRepository
-import zhb.company.smart_home.BuildConfig
 import zhb.company.smart_home.data.gate.AndroidHomeNetwork
+import zhb.company.smart_home.data.repository.AuthRepository
 import zhb.company.smart_home.data.gate.GateControl
 import zhb.company.smart_home.data.gate.GateRepository
 import zhb.company.smart_home.data.gate.tmt.HiveMqTmtDirect
 import zhb.company.smart_home.data.gate.tmt.TmtDirect
+import zhb.company.smart_home.data.gate.tmt.RtdbTmtGateSource
 import zhb.company.smart_home.data.gate.tmt.TmtGates
 import zhb.company.smart_home.data.mqtt.OneShotCommand
 import zhb.company.smart_home.data.mqtt.SavedBrokers
@@ -95,7 +97,8 @@ val mqttModule = module {
     // Yard gates (TMT bridge on the RPi, through the TMT Chow cloud).
     single(createdAtStart = true) { GateRepository(mqtt = get()) }
     // Away from home the gates go straight through the TMT cloud with this phone's certificates.
-    single { TmtGates(BuildConfig.TMT_GATES) }
+    // After sign-in, from Firebase; kept encrypted, removed on sign-out.
+    single { TmtGates(get<AppPreferences>(), get(), RtdbTmtGateSource(get()), get(named(APP_SCOPE))) }
     single<TmtDirect> { HiveMqTmtDirect() }
     single { SavedBrokers(auth = get(), cache = get(), configSource = get<FirebaseRtdbApi>()) }
     // Shorter connect timeout than the app's: a house that is not there should not hold the gate up.
@@ -104,6 +107,7 @@ val mqttModule = module {
         GateControl(
             mqtt = get(), bridge = get(), tmtGates = get(), direct = get(), brokers = get<SavedBrokers>()::endpoints, oneShot = get(),
             network = AndroidHomeNetwork(androidContext()), scope = get(named(APP_SCOPE)),
+            signedIn = get<AuthRepository>()::hasSavedSession,
         )
     }
     single(createdAtStart = true) { Node10Repository(mqtt = get()) }
@@ -139,5 +143,7 @@ val mqttModule = module {
     single { NotificationLog(context = androidContext(), httpClient = get(), auth = get()) }
     single { NotificationInbox(context = androidContext(), log = get()) }
     single { WidgetStore(androidContext()) }
+    // Redraws the gate widgets when the signed-in user's gates arrive or are removed.
+    single(createdAtStart = true) { GateWidgetSync(androidContext(), gates = get(), scope = get(named(APP_SCOPE))) }
     single { WidgetLiveSync(repository = get(), node5 = get(), store = get(), scope = get(named(APP_SCOPE))) }
 }

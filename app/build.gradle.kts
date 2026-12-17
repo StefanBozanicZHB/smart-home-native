@@ -1,7 +1,6 @@
 import com.android.build.api.variant.BuildConfigField
 import com.android.build.api.variant.ResValue
 import java.util.Properties
-import java.util.Base64
 
 plugins {
     alias(libs.plugins.android.application)
@@ -103,17 +102,6 @@ android {
 // google-services plugin would generate, so FirebaseApp initializes itself at startup.
 fun requiredLocal(key: String): String = localProperties.getProperty(key)?.takeIf { it.isNotBlank() }
     ?: throw GradleException("Missing $key in local.properties (Firebase Android app, see docs/push_notifications.md).")
-// The yard gates' own AWS IoT certificates for the direct way through the TMT cloud (data/gate/tmt),
-// made on the RPi with `das_tmt_setup.py --app-json` (DAS repo, 05_eksperimenti/tmt_bridge).
-// Not committed: tmt-gates.json in the project root, or the file named by tmt.gatesFile in
-// local.properties. Optional: without it the gates only go through the house.
-val tmtGatesFile = localProperties.getProperty("tmt.gatesFile")?.takeIf { it.isNotBlank() }?.let(::file)
-    ?: rootProject.file("tmt-gates.json")
-val tmtGatesBase64: String = if (tmtGatesFile.isFile) {
-    Base64.getEncoder().encodeToString(tmtGatesFile.readBytes())
-} else {
-    ""
-}
 val firebaseResources = mapOf(
     "google_app_id" to requiredLocal("firebase.android.appId"),
     "google_api_key" to requiredLocal("firebase.android.apiKey"),
@@ -126,10 +114,6 @@ androidComponents {
         firebaseResources.forEach { (name, value) ->
             variant.resValues.put(variant.makeResValueKey("string", name), ResValue(value, "Firebase (local.properties)"))
         }
-        variant.buildConfigFields?.put(
-            "TMT_GATES",
-            BuildConfigField("String", "\"$tmtGatesBase64\"", "Yard gate certificates, Base64 JSON (tmt-gates.json, optional)"),
-        )
         variant.buildConfigFields?.put(
             "FIREBASE_API_KEY",
             BuildConfigField("String", "\"$firebaseApiKey\"", "Firebase Web API key (from local.properties)"),

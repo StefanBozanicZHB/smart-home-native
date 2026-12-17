@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import zhb.company.smart_home.data.door.DoorPhoneKey
 import zhb.company.smart_home.data.door.Node3Repository
+import zhb.company.smart_home.data.gate.tmt.TmtGates
 import zhb.company.smart_home.data.local.AppPreferences
 import zhb.company.smart_home.data.node.CommandOutcome
 import zhb.company.smart_home.data.mqtt.SmartHomeRepository
@@ -30,6 +31,7 @@ class SettingsViewModel(
     private val wallMode: WallMode,
     private val doorKey: DoorPhoneKey,
     private val node3: Node3Repository,
+    private val tmtGates: TmtGates,
 ) : ViewModel() {
 
     val doorKeyPaired: StateFlow<Boolean> = doorKey.isPaired
@@ -74,6 +76,7 @@ class SettingsViewModel(
     fun signOut(onDone: () -> Unit) {
         viewModelScope.launch {
             auth.signOut()
+            tmtGates.clear() // the gate certificates leave the phone with the session
             mqtt.disconnect()
             onDone()
         }

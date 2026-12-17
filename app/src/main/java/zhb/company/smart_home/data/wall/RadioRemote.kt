@@ -86,9 +86,8 @@ class RadioRemote(
         if (!busy.compareAndSet(false, true)) return null
         return try {
             when {
-                // Linked gates go without the house, so without a sign-in too.
-                command is VoiceCommand.Gate -> sendGate(command)
                 !auth.hasSavedSession() -> CommandOutcome.NotConnected
+                command is VoiceCommand.Gate -> sendGate(command)
                 mqtt.connectionState.value is MqttConnectionState.Connected ->
                     client.send(TabletTopics.RADIO_SET) { id -> RadioCommandJson.encode(command, id) }
                 else -> {

@@ -21,6 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.android.ext.android.inject
 import org.koin.core.qualifier.named
 import zhb.company.smart_home.R
+import zhb.company.smart_home.data.gate.GateControl
 import zhb.company.smart_home.data.node.CommandOutcome
 import zhb.company.smart_home.data.repository.AuthRepository
 import zhb.company.smart_home.data.wall.RadioRemote
@@ -55,6 +56,7 @@ class RadioVoiceActivity : ComponentActivity() {
                 outcome is CommandOutcome.NotConnected && !auth.hasSavedSession() -> app.getString(R.string.door_widget_signed_out)
                 // Gates go straight to the TMT bridge, without the tablet.
                 gate && outcome is CommandOutcome.Accepted -> app.getString(R.string.gate_voice_done, heard.first())
+                gate && outcome is CommandOutcome.Rejected && outcome.error == GateControl.SIGNED_OUT -> app.getString(R.string.door_widget_signed_out)
                 gate && outcome is CommandOutcome.Rejected -> app.getString(R.string.gate_msg_rejected)
                 gate && outcome is CommandOutcome.Timeout -> app.getString(R.string.gate_msg_no_ack)
                 outcome is CommandOutcome.Accepted -> app.getString(R.string.radio_voice_done, heard.first())

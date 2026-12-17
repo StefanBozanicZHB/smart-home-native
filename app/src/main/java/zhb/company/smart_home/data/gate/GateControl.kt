@@ -45,7 +45,7 @@ class AndroidHomeNetwork(private val context: Context) : HomeNetwork {
 /**
  * The gates from wherever they can be reached. At home (or over the VPN) through the TMT bridge on
  * the RPi, as before; when the house cannot be reached, straight through the TMT cloud with this
- * phone's own certificates ([TmtGates], built into the app), so the gates open from anywhere
+ * phone's certificates ([TmtGates], read from Firebase after sign-in), so the gates open from anywhere
  * with internet, even with the RPi down.
  *
  * A command goes out exactly once: it falls back to the direct way only when the house did not take
@@ -61,6 +61,8 @@ class GateControl(
     private val oneShot: OneShotCommand,
     private val network: HomeNetwork,
     private val scope: CoroutineScope,
+    /** Gates move only for a signed-in user (widgets and voice included). */
+    private val signedIn: suspend () -> Boolean,
     /** The bridge answers once the controller acknowledged (about 1.5 s, up to 10 s). */
     private val bridgeAnswerTimeoutMs: Long = 12_000,
     /** A whole run takes about 25 s; then the direct state is read again. */
@@ -74,9 +76,8 @@ class GateControl(
      * what the phone last read from the cloud, or "unknown" until read.
      */
     val gates: StateFlow<Map<String, GateState>> = combine(
-        bridge.gates, bridge.bridgeOnline, mqtt.connectionState, directStates,
-    ) { fromBridge, bridgeOnline, connection, read ->
-        val linked = tmtGates.all
+        bridge.gates, bridge.bridgeOnline, mqtt.connectionState, tmtGates.gates, directStates,
+    ) { fromBridge, bridgeOnline, connection, linked, read ->
         val live = connection is MqttConnectionState.Connected && bridgeOnline != false
         // Away from home the bridge's last states are old: a linked gate shows what the phone read itself.
         val shown = if (live) fromBridge else fromBridge - linked.map { it.id }.toSet()
@@ -86,6 +87,7 @@ class GateControl(
     }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     suspend fun send(id: String, command: GateCommand): CommandOutcome {
+        if (!signedIn()) return CommandOutcome.Rejected(SIGNED_OUT)
         val linked = tmtGates.get(id)
         if (mqtt.connectionState.value is MqttConnectionState.Connected) {
             // Connected to the house: the bridge, unless it is known to be down or does not know this gate.
@@ -141,5 +143,10 @@ class GateControl(
             }
         }
         return outcome
+    }
+
+    companion object {
+        /** [send] refused: nobody is signed in on this phone. */
+        const val SIGNED_OUT = "signed_out"
     }
 }

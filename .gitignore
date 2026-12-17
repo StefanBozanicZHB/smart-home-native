@@ -23,5 +23,5 @@ keystore.properties
 # OS
 .DS_Store
 
-# Yard gate certificates for the build (das_tmt_setup.py --app-json) - never commit
+# Yard gate certificates (das_tmt_setup.py --app-json output; they belong in Firebase, not here) - never commit
 tmt-gates.json

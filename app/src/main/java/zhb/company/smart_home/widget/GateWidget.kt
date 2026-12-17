@@ -24,13 +24,14 @@ import zhb.company.smart_home.R
 import zhb.company.smart_home.data.gate.GateControl
 import zhb.company.smart_home.data.gate.tmt.TmtGates
 import zhb.company.smart_home.data.node.CommandOutcome
+import zhb.company.smart_home.data.repository.AuthRepository
 import zhb.company.smart_home.di.APP_SCOPE
 import zhb.company.smart_home.domain.gate.GateAction
 import zhb.company.smart_home.domain.gate.GateArming
 import zhb.company.smart_home.domain.gate.GateCommand
 
 /**
- * The gate widgets on the home screen. A gate button needs two taps ([GateArming]): the first
+ * The gate widgets on the home screen, for a signed-in user only. A gate button needs two taps ([GateArming]): the first
  * arms it (amber disc, the caption asks for the second tap), a second tap within a few seconds
  * sends the command once through [GateControl] (the bridge at home, the TMT cloud away). The
  * widgets are plain RemoteViews, redrawn only to show and clear an armed button.
@@ -184,6 +185,7 @@ class GatesWidgetProvider : AppWidgetProvider(), KoinComponent {
 class GateWidgetClickReceiver : BroadcastReceiver(), KoinComponent {
     private val control: GateControl by inject()
     private val gates: TmtGates by inject()
+    private val auth: AuthRepository by inject()
     private val scope: CoroutineScope by inject(named(APP_SCOPE))
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -193,20 +195,25 @@ class GateWidgetClickReceiver : BroadcastReceiver(), KoinComponent {
         val command = GateCommand.entries.firstOrNull { it.id == intent.getStringExtra(EXTRA_COMMAND) } ?: GateCommand.OPEN
         val action = GateAction(id, command)
         val app = context.applicationContext
-
-        if (!GateWidgets.arming.tap(action, SystemClock.elapsedRealtime())) {
-            // Armed: show it, and clear it again once the window has run out.
-            GateWidgets.redraw(app, gates)
-            scope.launch {
-                delay(GateWidgets.WINDOW_MS + 200)
-                GateWidgets.redraw(app, gates)
-            }
-            return
-        }
-        GateWidgets.redraw(app, gates)
+        val now = SystemClock.elapsedRealtime()
         val pending = goAsync()
         scope.launch {
             try {
+                // Only a signed-in user moves a gate; nothing is armed otherwise.
+                if (!auth.hasSavedSession()) {
+                    toast(app, app.getString(R.string.gate_widget_signed_out))
+                    return@launch
+                }
+                if (!GateWidgets.arming.tap(action, now)) {
+                    // Armed: show it, and clear it again once the window has run out.
+                    GateWidgets.redraw(app, gates)
+                    scope.launch {
+                        delay(GateWidgets.WINDOW_MS + 200)
+                        GateWidgets.redraw(app, gates)
+                    }
+                    return@launch
+                }
+                GateWidgets.redraw(app, gates)
                 val name = GateWidgets.name(app, gates, id)
                 // Away from Wi-Fi it goes straight to the cloud (about 3-5 s); on a foreign Wi-Fi it
                 // first tries the house (3 s per broker). A background broadcast may take longer than this.
@@ -218,6 +225,7 @@ class GateWidgetClickReceiver : BroadcastReceiver(), KoinComponent {
                     )
                     is CommandOutcome.Rejected -> app.getString(
                         when {
+                            outcome.error == GateControl.SIGNED_OUT -> R.string.gate_widget_signed_out
                             outcome.error.startsWith("gate_offline") || outcome.error.startsWith("cloud_offline") -> R.string.gate_msg_offline
                             outcome.error.startsWith("no_ack") -> R.string.gate_msg_no_ack
                             else -> R.string.gate_msg_rejected
@@ -226,16 +234,28 @@ class GateWidgetClickReceiver : BroadcastReceiver(), KoinComponent {
                     CommandOutcome.Timeout -> app.getString(R.string.gate_msg_no_ack)
                     CommandOutcome.NotConnected -> app.getString(R.string.gate_widget_no_connection)
                 }
-                android.os.Handler(app.mainLooper).post { Toast.makeText(app, message, Toast.LENGTH_SHORT).show() }
+                toast(app, message)
             } finally {
                 pending.finish()
             }
         }
     }
 
+    private fun toast(app: Context, text: String) {
+        android.os.Handler(app.mainLooper).post { Toast.makeText(app, text, Toast.LENGTH_SHORT).show() }
+    }
+
     companion object {
         const val EXTRA_GATE = "gate"
         const val EXTRA_COMMAND = "command"
         private const val BUDGET_MS = 25_000L
+    }
+}
+
+/** Redraws the gate widgets whenever the signed-in user's gates arrive (sign-in) or go (sign-out). */
+class GateWidgetSync(context: Context, gates: TmtGates, scope: CoroutineScope) {
+    init {
+        val app = context.applicationContext
+        scope.launch { gates.gates.collect { GateWidgets.redraw(app, gates) } }
     }
 }
