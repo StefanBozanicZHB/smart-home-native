@@ -51,7 +51,21 @@ import zhb.company.smart_home.ui.theme.AppTheme
 
 /** Headline and explanation for a heat pump status, shared by the heating and home screens. */
 @Composable
-fun heatPumpStatusText(status: HeatPumpStatus): Pair<String, String?> = when (status) {
+fun heatPumpStatusText(status: HeatPumpStatus, compressor: Boolean? = null): Pair<String, String?> = when {
+    // The relay is closed but the heat pump's own control keeps the compressor off (Node 10 meter).
+    status is HeatPumpStatus.Running && compressor == false ->
+        stringResource(R.string.pump_status_compressor_paused) to
+            (status.minutes?.let { stringResource(R.string.pump_status_compressor_paused_detail_for, it) }
+                ?: stringResource(R.string.pump_status_compressor_paused_detail))
+    // The meter sees the compressor run without the relay: worth noticing.
+    status !is HeatPumpStatus.Running && status != HeatPumpStatus.Unknown && compressor == true ->
+        heatPumpStatusText(status).first to stringResource(R.string.pump_status_compressor_without_relay)
+    else -> heatPumpStatusText(status)
+}
+
+/** The status from Node 5 alone. */
+@Composable
+private fun heatPumpStatusText(status: HeatPumpStatus): Pair<String, String?> = when (status) {
     is HeatPumpStatus.Running -> {
         val title = status.minutes?.let { stringResource(R.string.pump_status_running_for, it) } ?: stringResource(R.string.pump_status_running)
         val detail = when {
@@ -75,9 +89,10 @@ fun heatPumpStatusText(status: HeatPumpStatus): Pair<String, String?> = when (st
 private data class StatusLook(val icon: ImageVector, val container: Color, val content: Color, val spin: Boolean = false)
 
 @Composable
-private fun look(status: HeatPumpStatus): StatusLook {
+private fun look(status: HeatPumpStatus, compressor: Boolean? = null): StatusLook {
     val s = AppTheme.status
     val c = MaterialTheme.colorScheme
+    if (status is HeatPumpStatus.Running && compressor == false) return StatusLook(Icons.Outlined.PauseCircle, s.activeContainer, s.onActiveContainer)
     return when (status) {
         is HeatPumpStatus.Running -> StatusLook(Icons.Outlined.Sync, s.activeContainer, s.onActiveContainer, spin = true)
         is HeatPumpStatus.Waiting -> StatusLook(Icons.Outlined.HourglassTop, s.warningContainer, s.onWarningContainer)
@@ -104,9 +119,9 @@ private fun StatusIcon(look: StatusLook, size: Int) {
  * card; with the main switch off it offers to switch heating on.
  */
 @Composable
-fun HeatPumpStatusCard(status: HeatPumpStatus, modifier: Modifier = Modifier, onTurnOn: (() -> Unit)? = null) {
-    val look = look(status)
-    val (title, detail) = heatPumpStatusText(status)
+fun HeatPumpStatusCard(status: HeatPumpStatus, modifier: Modifier = Modifier, onTurnOn: (() -> Unit)? = null, compressor: Boolean? = null) {
+    val look = look(status, compressor)
+    val (title, detail) = heatPumpStatusText(status, compressor)
     // A new state (running → waiting → idle …) cross-fades its color, icon and text.
     val container = animatedColor(look.container, "statusBg")
     val content = animatedColor(look.content, "statusFg")
@@ -154,6 +169,8 @@ private fun HeatPumpStatusPreview() {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                 HeatPumpStatusCard(HeatPumpStatus.Running(42, demand = true, minRunLeftMinutes = null))
                 HeatPumpStatusCard(HeatPumpStatus.Running(7, demand = false, minRunLeftMinutes = 3))
+                HeatPumpStatusCard(HeatPumpStatus.Running(48, demand = true, minRunLeftMinutes = null), compressor = false)
+                HeatPumpStatusCard(HeatPumpStatus.Idle("21:10"), compressor = true)
                 HeatPumpStatusCard(HeatPumpStatus.Waiting(4))
                 HeatPumpStatusCard(HeatPumpStatus.Idle("21:10"))
                 HeatPumpStatusCard(HeatPumpStatus.Off, onTurnOn = {})

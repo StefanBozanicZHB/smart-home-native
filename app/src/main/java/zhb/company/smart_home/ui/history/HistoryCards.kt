@@ -275,6 +275,69 @@ fun PumpRunCard(state: HistoryState) {
 }
 
 /**
+ * Heat pump electricity from its own meter (Node 10): kWh per hour (24 h) or per day (7 / 30
+ * days), with the outdoor mean, so cold days and their cost can be compared.
+ */
+@Composable
+fun PumpEnergyCard(state: HistoryState) {
+    var period by rememberSaveable { mutableStateOf(HistoryPeriod.WEEK) }
+    var selected by remember(period) { mutableStateOf<Int?>(null) }
+    val dayDoc = state.doc(HistoryPeriod.DAY)
+    val monthDoc = state.doc(HistoryPeriod.MONTH)
+    val data = remember(period, dayDoc, monthDoc) { HistoryCharts.pumpEnergy(period, dayDoc, monthDoc) }
+    DashboardCard {
+        CardHeader(Icons.Outlined.BarChart, stringResource(R.string.history_hp_energy_title)) {
+            PeriodTabs(periodOptions(), period, { period = it })
+        }
+        val loading = state.isLoading(if (period == HistoryPeriod.DAY) HistoryPeriod.DAY else HistoryPeriod.MONTH)
+        if (data == null || !data.hasBars) {
+            HistoryPlaceholder(state.error, loading)
+            return@DashboardCard
+        }
+        val bars = AppTheme.status.warm
+        val line = AppTheme.status.cold
+        val hourly = period == HistoryPeriod.DAY
+        BarLineChart(
+            bars = data.bars,
+            line = data.line,
+            barColor = bars,
+            lineColor = line,
+            xTicks = remember(data) { xTicks(data.starts, data.endMs) },
+            barFormat = { "${zhb.company.smart_home.ui.components.formatAxis(it)} kWh" },
+            lineFormat = { "${it.toInt()}°" },
+            selected = selected,
+            onSelect = { selected = it },
+            description = stringResource(R.string.history_hp_energy_description),
+        )
+        val i = selected
+        if (i != null && i in data.bars.indices) {
+            val parts = listOfNotNull(
+                pointLabel(data.starts[i], if (hourly) Granularity.HOUR else Granularity.DAY),
+                data.bars[i]?.let { kwhText(it) } ?: stringResource(R.string.history_no_data),
+                data.line[i]?.let { stringResource(R.string.history_outdoor_value, temp(it)) },
+            )
+            ChartReadout(parts.joinToString(" · "), emphasized = true)
+        } else {
+            Legend(
+                listOf(
+                    Triple(bars, stringResource(if (hourly) R.string.history_hp_energy_legend_hour else R.string.history_hp_energy_legend_day), LegendStyle.BAR),
+                    Triple(line, stringResource(R.string.history_outdoor), LegendStyle.SOLID),
+                ),
+            )
+            ChartReadout(stringResource(R.string.history_pump_total, kwhText(data.bars.filterNotNull().sum())))
+            if (!hourly) {
+                val dd = remember(period, monthDoc) { HistoryCharts.kwhPerDegreeDay(monthDoc, if (period == HistoryPeriod.WEEK) 7 else 30) }
+                dd?.ratio?.let { r -> ChartReadout(stringResource(R.string.history_hp_energy_per_degree_day, Numbers.decimal(r, 2), Numbers.decimal(dd.degreeDays, 0))) }
+            }
+            Text(stringResource(R.string.history_hp_energy_note), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** "1,9 kWh", "23 kWh". */
+private fun kwhText(kwh: Float): String = Numbers.decimal(kwh, if (kwh >= 10f) 0 else 1) + " kWh"
+
+/**
  * House screen: one chart for temperature and one for humidity, each with every place as its
  * own line (same colors in both). Period and the touched point are shared by the two charts.
  */
@@ -619,6 +682,7 @@ private fun runText(value: Float, unit: BarUnit): String {
     val seconds = when (unit) {
         BarUnit.MINUTES -> (value * 60).toLong()
         BarUnit.HOURS -> (value * 3600).toLong()
+        BarUnit.KWH -> return kwhText(value)
     }
     return if (seconds < 60) "0 min" else Durations.compact(seconds - seconds % 60)
 }

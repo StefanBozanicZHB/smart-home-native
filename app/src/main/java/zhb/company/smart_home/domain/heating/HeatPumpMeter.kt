@@ -1,9 +1,23 @@
 package zhb.company.smart_home.domain.heating
 
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import zhb.company.smart_home.data.history.HistoryDoc
 import zhb.company.smart_home.data.history.HistorySeries
+import zhb.company.smart_home.data.history.HistorySeriesNames
 import zhb.company.smart_home.domain.node.bool
+import zhb.company.smart_home.domain.node.long
 import zhb.company.smart_home.domain.node.parseJsonObject
+
+/**
+ * The last compressor start or stop (`node10/run`, retained). [atUptime] is the node's uptime (s)
+ * at that moment; [runSeconds] and [runWh] are set for a stop (the run that ended).
+ */
+data class CompressorRun(val running: Boolean, val atUptime: Long, val runSeconds: Long?, val runWh: Long?)
+
+/** Compressor today from the RPi day history: run time and starts since local midnight. */
+data class CompressorToday(val runMinutes: Int, val starts: Int?)
 
 /**
  * The electricity meter of the heat pump circuit (Node 10, Schneider iEM3150), from its retained
@@ -16,12 +30,28 @@ data class HeatPumpMeter(
     val energyKwh: Double? = null,
     val meterOk: Boolean? = null,
     val running: Boolean? = null,
+    /** Node uptime (s) from its latest `state`, to tell how long ago [lastRun] was. */
+    val uptime: Long? = null,
+    val lastRun: CompressorRun? = null,
 ) {
+    /** Minutes since [lastRun] (null if unknown or from before the node's last restart). */
+    val minutesSinceLastRun: Long?
+        get() {
+            val run = lastRun ?: return null
+            val up = uptime ?: return null
+            return (up - run.atUptime).takeIf { it >= 0 }?.div(60)
+        }
+
     /** Applies one message; [path] is relative to `bozaSub/kuca/node10/`. Other topics change nothing. */
     fun with(path: String, payload: String): HeatPumpMeter = when (path) {
         "power" -> copy(powerW = payload.trim().toDoubleOrNull())
         "energy" -> copy(energyKwh = payload.trim().toDoubleOrNull())
-        "state" -> parseJsonObject(payload)?.let { copy(meterOk = it.bool("meter_ok"), running = it.bool("running")) } ?: this
+        "state" -> parseJsonObject(payload)?.let { copy(meterOk = it.bool("meter_ok"), running = it.bool("running"), uptime = it.long("up")) } ?: this
+        "run" -> parseJsonObject(payload)?.let { o ->
+            val running = o.bool("running") ?: return@let null
+            val at = o.long("at") ?: return@let null
+            copy(lastRun = CompressorRun(running, at, o.long("run_s"), o.long("run_wh")))
+        } ?: this
         else -> this
     }
 
@@ -35,6 +65,26 @@ data class HeatPumpMeter(
             val base = history?.base ?: return null
             if (energyKwh == null || history.baseDay != today) return null
             return (energyKwh - base).takeIf { it >= 0 }
+        }
+
+        /**
+         * Compressor run time and starts since local midnight of [today], from the day document
+         * (10-minute points, so up to ~20 min behind). Null without compressor data today.
+         */
+        fun today(day: HistoryDoc?, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): CompressorToday? {
+            day ?: return null
+            val run = day[HistorySeriesNames.HEAT_PUMP_RUN] ?: return null
+            val starts = day[HistorySeriesNames.HEAT_PUMP_STARTS]
+            val midnight = today.atStartOfDay(zone).toInstant().toEpochMilli()
+            val idx = day.times.indices.filter { day.times[it] >= midnight && Instant.ofEpochMilli(day.times[it]).atZone(zone).toLocalDate() == today }
+            val shares = idx.mapNotNull { run.avg.getOrNull(it) }
+            if (shares.isEmpty()) return null
+            val stepMin = if (day.times.size > 1) (day.times[1] - day.times[0]) / 60_000f else 10f
+            val counts = starts?.let { s -> idx.mapNotNull { s.avg.getOrNull(it) } }
+            return CompressorToday(
+                runMinutes = Math.round(shares.sum() * stepMin),
+                starts = counts?.takeIf { it.isNotEmpty() }?.sum()?.let { Math.round(it) },
+            )
         }
     }
 }

@@ -32,6 +32,34 @@ class HeatPumpMeterTest {
     }
 
     @Test
+    fun `last run and minutes since, only within the same boot`() {
+        val m = HeatPumpMeter()
+            .with("state", """{"up":5000,"meter_ok":true,"running":false}""")
+            .with("run", """{"seq":3,"at":4100,"running":false,"p":12,"e_wh":16406000,"run_s":1320,"run_wh":1900}""")
+        assertEquals(CompressorRun(false, 4100, 1320, 1900), m.lastRun)
+        assertEquals(15L, m.minutesSinceLastRun)
+        assertNull("node restarted since", m.with("state", """{"up":60}""").minutesSinceLastRun)
+        assertEquals(m, m.with("run", """{"running":true}"""))
+    }
+
+    @Test
+    fun `compressor today from the day document`() {
+        val zone = java.time.ZoneId.of("Europe/Belgrade")
+        val midnight = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val times = (-2 until 4).map { midnight + it * 600_000L }
+        val doc = zhb.company.smart_home.data.history.HistoryDoc(
+            HistoryPeriod.DAY, times, times.last() + 600_000L,
+            mapOf(
+                "hp_run" to zhb.company.smart_home.data.history.HistorySeries("bool", "", listOf(1f, 1f, 0.5f, 1f, null, 0f)),
+                "hp_starts" to zhb.company.smart_home.data.history.HistorySeries("count", "", listOf(3f, 1f, 1f, 0f, null, 0f)),
+            ),
+            null,
+        )
+        assertEquals(CompressorToday(runMinutes = 15, starts = 1), HeatPumpMeter.today(doc, day, zone))
+        assertNull(HeatPumpMeter.today(doc, day.plusDays(1), zone))
+    }
+
+    @Test
     fun `energy today is the live counter minus its midnight value`() {
         assertEquals(12.15, HeatPumpMeter.todayKwh(16322.4, series, day)!!, 1e-6)
         assertNull("midnight value of yesterday", HeatPumpMeter.todayKwh(16322.4, series, day.plusDays(1)))

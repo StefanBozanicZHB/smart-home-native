@@ -273,6 +273,21 @@
     <string name="heating_meter_today">Potrošeno danas</string>
     <string name="heating_compressor_on">kompresor radi</string>
     <string name="heating_compressor_off">kompresor ne radi</string>
+    <string name="heating_compressor_running_for">Kompresor radi %1$s.</string>
+    <string name="heating_compressor_last_run">Poslednji rad kompresora: %1$s</string>
+    <string name="heating_compressor_last_run_ago">pre %1$s</string>
+    <string name="heating_compressor_today">Danas: kompresor radio %1$s</string>
+    <plurals name="heating_compressor_starts">
+        <item quantity="one">%1$d start</item>
+        <item quantity="few">%1$d starta</item>
+        <item quantity="other">%1$d startova</item>
+    </plurals>
+    <string name="history_hp_energy_title">Potrošnja pumpe</string>
+    <string name="history_hp_energy_description">Električna energija toplotne pumpe i spoljna temperatura</string>
+    <string name="history_hp_energy_legend_hour">kWh po satu</string>
+    <string name="history_hp_energy_legend_day">kWh po danu</string>
+    <string name="history_hp_energy_per_degree_day">%1$s kWh po stepen-danu (%2$s stepen-dana, osnova 18 °C)</string>
+    <string name="history_hp_energy_note">Sa brojila pumpe (Node 10), od 17. 12. 2026.</string>
     <string name="heating_main_switch">Glavni prekidač</string>
     <string name="heating_demand">Traži toplotu</string>
     <string name="heating_last_change_on">Uključena %1$s</string>
@@ -389,6 +404,10 @@
     <string name="calibration_again">Ponovi merenje</string>
     <string name="pump_status_running_for">Pumpa radi · %1$d min</string>
     <string name="pump_status_running">Pumpa radi</string>
+    <string name="pump_status_compressor_paused">Kompresor pauzira</string>
+    <string name="pump_status_compressor_paused_detail_for">Relej je uključen %1$d min; pumpa sama pravi pauzu (zadata temperatura vode).</string>
+    <string name="pump_status_compressor_paused_detail">Relej je uključen; pumpa sama pravi pauzu (zadata temperatura vode).</string>
+    <string name="pump_status_compressor_without_relay">Brojilo pokazuje da kompresor radi, iako relej nije uključen.</string>
     <string name="pump_status_running_demand">Zona traži toplotu.</string>
     <string name="pump_status_running_min_run">Cilj dostignut; pumpa završava minimalni rad, još ~%1$d min.</string>
     <string name="pump_status_running_stopping">Cilj dostignut; pumpa se uskoro gasi.</string>

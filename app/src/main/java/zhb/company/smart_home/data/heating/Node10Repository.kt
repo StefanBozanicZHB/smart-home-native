@@ -27,6 +27,6 @@ class Node10Repository(mqtt: SmartHomeRepository) {
     companion object {
         const val NODE_ID = "node10"
         private const val BASE = "bozaSub/kuca/$NODE_ID/"
-        private val TOPICS = setOf("power", "energy", "state")
+        private val TOPICS = setOf("power", "energy", "state", "run")
     }
 }

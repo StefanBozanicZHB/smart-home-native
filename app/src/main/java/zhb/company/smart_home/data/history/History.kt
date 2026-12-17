@@ -55,6 +55,10 @@ object HistorySeriesNames {
     const val SOLAR_USED_KWH = "solar_used_kwh"
     /** Heat pump meter (Node 10): kWh since midnight; the day document also has the midnight counter. */
     const val HEAT_PUMP_KWH = "hp_kwh"
+    /** Mean power (W), share of time the compressor ran, compressor starts per point. */
+    const val HEAT_PUMP_W = "hp_w"
+    const val HEAT_PUMP_RUN = "hp_run"
+    const val HEAT_PUMP_STARTS = "hp_starts"
 }
 
 /**

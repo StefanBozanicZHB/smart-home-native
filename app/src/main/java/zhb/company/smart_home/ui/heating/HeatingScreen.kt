@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,7 +76,7 @@ import java.time.LocalDate
 import org.koin.androidx.compose.koinViewModel
 import zhb.company.smart_home.R
 import zhb.company.smart_home.data.history.HistoryPeriod
-import zhb.company.smart_home.data.history.HistorySeries
+import zhb.company.smart_home.data.history.HistoryDoc
 import zhb.company.smart_home.data.history.HistorySeriesNames
 import zhb.company.smart_home.domain.heating.DayType
 import zhb.company.smart_home.domain.heating.HeatPumpMeter
@@ -101,10 +102,12 @@ import zhb.company.smart_home.ui.components.Tone
 import zhb.company.smart_home.ui.components.animatedColor
 import zhb.company.smart_home.ui.components.animatedItem
 import zhb.company.smart_home.ui.components.isLargeFont
+import zhb.company.smart_home.ui.format.Durations
 import zhb.company.smart_home.ui.history.HistoryAutoLoad
 import zhb.company.smart_home.ui.history.HistoryState
 import zhb.company.smart_home.ui.history.HistoryViewModel
 import zhb.company.smart_home.ui.history.PipeDeltaCard
+import zhb.company.smart_home.ui.history.PumpEnergyCard
 import zhb.company.smart_home.ui.history.PumpRunCard
 import zhb.company.smart_home.ui.history.RoomTargetCard
 import zhb.company.smart_home.ui.theme.AppTheme
@@ -182,18 +185,19 @@ private fun HeatingContent(
     ) {
         animatedItem("heating-1") { HeatingHeader(state, onIntent, onOpenReports) }
         animatedItem("heating-2") { StatusBanners(state, onIntent) }
-        animatedItem("heating-3") { HeatPumpStatusCard(state.pumpStatus, onTurnOn = { onIntent(HeatingIntent.ToggleMainSwitch(true)) }.takeIf { state.connected }) }
+        animatedItem("heating-3") { HeatPumpStatusCard(state.pumpStatus, onTurnOn = { onIntent(HeatingIntent.ToggleMainSwitch(true)) }.takeIf { state.connected }, compressor = state.meter?.takeIf { it.meterOk == true }?.running) }
         if (!state.loading) {
             if (state.zones.size > 1) animatedItem("heating-4") { ZoneSelector(state, onIntent) }
             animatedItem("heating-5") { ZoneCard(state) }
         }
-        animatedItem("heating-6") { HeatPumpCard(state, onIntent, onOpenSensors, history.doc(HistoryPeriod.DAY)?.get(HistorySeriesNames.HEAT_PUMP_KWH)) }
+        animatedItem("heating-6") { HeatPumpCard(state, onIntent, onOpenSensors, history.doc(HistoryPeriod.DAY)) }
         if (!state.loading) animatedItem("heating-7") { ScheduleCard(state, onIntent, initiallyEditing) }
         // The flow temperature is already in the heat pump card; outdoor explains how hard it works.
         animatedItem("heating-8") { StatTile(stringResource(R.string.home_outdoor), "${state.outdoorTemp}°", Modifier.fillMaxWidth(), staleSince = state.outdoorStaleSince) }
         val zone = state.selectedZone ?: "ground"
         animatedItem("heating-9") { RoomTargetCard(history, zone, zoneName(zone)) }
         animatedItem("heating-10") { PumpRunCard(history) }
+        animatedItem("heating-10b") { PumpEnergyCard(history) }
         animatedItem("heating-11") { PipeDeltaCard(history) }
     }
 }
@@ -347,7 +351,7 @@ private fun RoomVsTargetRing(room: Double?, targetTenths: Int?, roomText: String
 
 /** Heat pump: main switch, last change, power and energy from its meter, and the four pipes (well side, heating side). */
 @Composable
-private fun HeatPumpCard(state: HeatingState, onIntent: (HeatingIntent) -> Unit, onOpenSensors: () -> Unit, energyHistory: HistorySeries?) {
+private fun HeatPumpCard(state: HeatingState, onIntent: (HeatingIntent) -> Unit, onOpenSensors: () -> Unit, dayHistory: HistoryDoc?) {
     DashboardCard {
         CardHeader(Icons.Outlined.SwapVert, stringResource(R.string.heating_heat_pump)) {
             // Running or not is the status card at the top of the screen; no second chip here.
@@ -373,16 +377,21 @@ private fun HeatPumpCard(state: HeatingState, onIntent: (HeatingIntent) -> Unit,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        state.meter?.let { MeterRow(it, energyHistory) }
+        state.meter?.let { MeterRow(it, dayHistory) }
         PipeGrid(state.pipes)
     }
 }
 
-/** Power now and energy today from the heat pump's own electricity meter (Node 10). */
+/**
+ * Power now and energy today from the heat pump's own electricity meter (Node 10), then what the
+ * compressor really did: the current or last run, and today's run time and starts.
+ */
 @Composable
-private fun MeterRow(meter: HeatPumpMeter, energyHistory: HistorySeries?) {
+private fun MeterRow(meter: HeatPumpMeter, dayHistory: HistoryDoc?) {
     // Recomputed with every new counter value, so it also moves to the next day by itself.
-    val today = HeatPumpMeter.todayKwh(meter.energyKwh, energyHistory, LocalDate.now())
+    val date = LocalDate.now()
+    val today = HeatPumpMeter.todayKwh(meter.energyKwh, dayHistory?.get(HistorySeriesNames.HEAT_PUMP_KWH), date)
+    val compressorToday = remember(dayHistory, date) { HeatPumpMeter.today(dayHistory, date) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         StatTile(
             stringResource(R.string.heating_meter_power),
@@ -398,6 +407,31 @@ private fun MeterRow(meter: HeatPumpMeter, energyHistory: HistorySeries?) {
             Modifier.weight(1f),
         )
     }
+    compressorRunText(meter)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    compressorToday?.let { t ->
+        val parts = listOfNotNull(
+            stringResource(R.string.heating_compressor_today, if (t.runMinutes < 1) "0 min" else Durations.compact(t.runMinutes * 60L)),
+            t.starts?.let { pluralStringResource(R.plurals.heating_compressor_starts, it, it) },
+        )
+        Text(parts.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** "Kompresor radi 12 min." or "Poslednji rad kompresora: 22 min, 1.9 kWh, pre 14 min"; null if unknown. */
+@Composable
+private fun compressorRunText(meter: HeatPumpMeter): String? {
+    if (meter.meterOk != true) return null
+    val run = meter.lastRun ?: return null
+    val ago = meter.minutesSinceLastRun
+    if (run.running) {
+        return if (meter.running == true && ago != null) stringResource(R.string.heating_compressor_running_for, Durations.compact(ago * 60)) else null
+    }
+    val parts = listOfNotNull(
+        run.runSeconds?.let { Durations.compact(it - it % 60) },
+        run.runWh?.let { Numbers.decimal(it / 1000.0) + " kWh" },
+        ago?.let { stringResource(R.string.heating_compressor_last_run_ago, Durations.compact(it * 60)) },
+    )
+    return if (parts.isEmpty()) null else stringResource(R.string.heating_compressor_last_run, parts.joinToString(", "))
 }
 
 /** "35 W", "4.85 kW". */
@@ -847,7 +881,7 @@ private val PreviewToday = HeatingState(
     nodeTime = "21:35", nodeIsWeekend = false,
     lastPumpChange = PumpChangeUi(on = true, source = "thermostat", minutesAgo = 12),
     pipes = PipeTemps(supply = 34.3),
-    meter = HeatPumpMeter(powerW = 4850.0, energyKwh = 16372.4, meterOk = true, running = true),
+    meter = HeatPumpMeter(powerW = 4850.0, energyKwh = 16372.4, meterOk = true, running = true, uptime = 3000, lastRun = zhb.company.smart_home.domain.heating.CompressorRun(true, 2280, null, null)),
     pumpStatus = HeatPumpStatus.Running(minutes = 12, demand = true, minRunLeftMinutes = null),
     nextChange = NextChangeUi("22:30", "19.5"),
     zones = listOf(ZoneUi("ground", roomTemp = "21.2", target = "21.5", roomTempValue = 21.2, targetTenths = 215, demand = true, fault = null)),

@@ -15,7 +15,7 @@ data class BarChartData(
     val hasBars: Boolean get() = bars.any { it != null }
 }
 
-enum class BarUnit { MINUTES, HOURS }
+enum class BarUnit { MINUTES, HOURS, KWH }
 
 /** [ratio] is null when it was too warm to compare (under 1 degree-day). */
 data class DegreeDays(val runHours: Float, val degreeDays: Float, val ratio: Float?)
@@ -64,6 +64,69 @@ object HistoryCharts {
             line = (from until month.times.size).map { outdoor?.getOrNull(it) },
             barUnit = BarUnit.HOURS,
         )
+    }
+
+    /**
+     * Electric energy of the heat pump (Node 10 meter), with the outdoor mean as the line:
+     * - [HistoryPeriod.DAY]: kWh per hour over the last 24 hours, from the mean power (`hp_w`);
+     * - [HistoryPeriod.WEEK] / [HistoryPeriod.MONTH]: kWh per day over 7 / 30 days (`hp_kwh`).
+     */
+    fun pumpEnergy(period: HistoryPeriod, day: HistoryDoc?, month: HistoryDoc?): BarChartData? = when (period) {
+        HistoryPeriod.DAY -> day?.let { hourlyEnergy(it) }
+        HistoryPeriod.WEEK -> month?.let { dailyEnergy(it, 7) }
+        HistoryPeriod.MONTH -> month?.let { dailyEnergy(it, 30) }
+    }
+
+    private fun hourlyEnergy(day: HistoryDoc): BarChartData? {
+        val power = day[HistorySeriesNames.HEAT_PUMP_W] ?: return null
+        val outdoor = day[HistorySeriesNames.OUTDOOR_T]
+        val stepH = if (day.times.size > 1) (day.times[1] - day.times[0]) / 3_600_000f else 1f / 6
+        val groups = day.times.indices.groupBy { day.times[it] / HOUR_MS }.toSortedMap().entries.toList().takeLast(24)
+        val bars = groups.map { (_, idx) ->
+            val w = idx.mapNotNull { power.avg[it] }
+            // A partly measured hour counts only what was measured.
+            if (w.isEmpty()) null else w.sum() * stepH / 1000f
+        }
+        val line = groups.map { (_, idx) -> mean(idx.mapNotNull { outdoor?.avg?.getOrNull(it) }) }
+        return BarChartData(groups.map { it.key * HOUR_MS }, minOf(day.endMs, (groups.last().key + 1) * HOUR_MS), bars, line, BarUnit.KWH)
+    }
+
+    private fun dailyEnergy(month: HistoryDoc, days: Int): BarChartData? {
+        val kwh = month[HistorySeriesNames.HEAT_PUMP_KWH]?.avg ?: return null
+        val from = (month.times.size - days).coerceAtLeast(0)
+        val outdoor = month[HistorySeriesNames.OUTDOOR_T]?.avg
+        return BarChartData(
+            starts = month.times.subList(from, month.times.size),
+            endMs = month.endMs,
+            bars = kwh.subList(from, kwh.size),
+            line = (from until month.times.size).map { outdoor?.getOrNull(it) },
+            barUnit = BarUnit.KWH,
+        )
+    }
+
+    /**
+     * Heat pump kWh per heating degree-day over the last [days] whole days: today (still running)
+     * and the meter's first day (installed during the day) are left out, and so is any day
+     * without both values. Null without such days; [DegreeDays.ratio] null under 1 degree-day.
+     */
+    fun kwhPerDegreeDay(month: HistoryDoc?, days: Int, baseC: Float = HDD_BASE_C): DegreeDays? {
+        val kwh = month?.get(HistorySeriesNames.HEAT_PUMP_KWH)?.avg ?: return null
+        val outdoor = month[HistorySeriesNames.OUTDOOR_T]?.avg ?: return null
+        val from = (month.times.size - days).coerceAtLeast(0)
+        val firstDay = kwh.indexOfFirst { it != null }
+        var e = 0f
+        var dd = 0f
+        var n = 0
+        for (i in from until month.times.size - 1) {
+            if (i == firstDay && firstDay > 0) continue
+            val o = outdoor.getOrNull(i) ?: continue
+            val k = kwh.getOrNull(i) ?: continue
+            e += k
+            dd += (baseC - o).coerceAtLeast(0f)
+            n++
+        }
+        if (n == 0) return null
+        return DegreeDays(e, dd, if (dd >= 1f) e / dd else null)
     }
 
     /** Last [days] local days of the node's availability (share online, null = not logged). */
